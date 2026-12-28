@@ -73,6 +73,16 @@ impl<'a> Graph<'a> {
                 missing.push("duplicate definition".into())
             }
             for name in &f.calls {
+                if f.lowering
+                    .as_ref()
+                    .is_some_and(|l| l.owned_length.is_some())
+                    && matches!(name.as_str(), "malloc" | "free")
+                {
+                    if index.contains_key(&(Some(u), name)) || index.contains_key(&(None, name)) {
+                        missing.push("allocator replacement".into());
+                    }
+                    continue;
+                }
                 match index
                     .get(&(Some(u), name.as_str()))
                     .or_else(|| index.get(&(None, name.as_str())))
@@ -152,7 +162,9 @@ impl<'a> Graph<'a> {
                 g.entries[i].obligations.dedup();
                 if g.entries[i].decision == Decision::PendingVerification {
                     let l = g.funcs[i].1.lowering.as_ref().unwrap();
-                    let repr = if l
+                    let repr = if l.owned_length.is_some() {
+                        "owned Vec with fallible reservation and consuming fold"
+                    } else if l
                         .params
                         .iter()
                         .any(|x| matches!(x.kind, Kind::Slice { .. }))

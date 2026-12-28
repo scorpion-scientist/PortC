@@ -133,11 +133,14 @@ impl Store {
     }
 }
 pub fn check_fresh(report: &mut Report) -> bool {
-    let stale = report
-        .files
-        .iter()
-        .any(|(p, h)| fs::read(p).map_or(true, |x| hash(&x) != *h));
+    let stale = !matches!(crate::build::discover(&report.input), Ok((_,cfg,commands)) if commands == report.commands && cfg == report.config)
+        || report
+            .files
+            .iter()
+            .any(|(p, h)| fs::read(p).map_or(true, |x| hash(&x) != *h));
+    report.stale = stale;
     if stale {
+        report.stats.verified_from_cache = 0;
         for e in &mut report.decisions {
             if e.decision == Decision::AcceptedUnderConditions {
                 e.decision = Decision::Invalidated;
@@ -147,6 +150,9 @@ pub fn check_fresh(report: &mut Report) -> bool {
         }
         report.stats.verified = 0;
         report.stats.manual = report.stats.functions;
+        report.traces.clear();
+        report.invalidated.sort();
+        report.invalidated.dedup();
     }
     !stale
 }

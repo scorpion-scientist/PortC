@@ -14,11 +14,15 @@ pub(crate) struct Scratch(pub PathBuf);
 impl Scratch {
     pub fn new(base: &Path) -> Result<Self> {
         let p = base.join(format!(
-            ".job-{}-{}",
+            ".job-{}-{}-{}",
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)?
+                .as_nanos(),
             std::process::id(),
             NEXT.fetch_add(1, Ordering::Relaxed)
         ));
-        fs::create_dir(&p)?;
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(&p)?;
         Ok(Self(p))
     }
 }
@@ -32,11 +36,15 @@ pub struct Observation {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub status: i32,
+    pub files: std::collections::BTreeMap<PathBuf, String>,
     pub micros: u128,
 }
 impl Observation {
     pub fn same(&self, b: &Self) -> bool {
-        self.status == b.status && self.stdout == b.stdout && self.stderr == b.stderr
+        self.status == b.status
+            && self.stdout == b.stdout
+            && self.stderr == b.stderr
+            && self.files == b.files
     }
     pub fn success(self, name: &str) -> Result<Vec<u8>> {
         ensure!(
@@ -164,6 +172,7 @@ pub fn run(
         stdout: fs::read(out)?,
         stderr: fs::read(err)?,
         status,
+        files: Default::default(),
         micros,
     })
 }
@@ -177,5 +186,26 @@ pub fn execute(
     env: &[(&str, String)],
 ) -> Result<Observation> {
     let sandbox = Scratch::new(base)?;
-    run(&[text(bin)?], &sandbox.0, &sandbox.0, input, true, env)
+    let mut obs = run(&[text(bin)?], &sandbox.0, &sandbox.0, input, true, env)?;
+    let mut dirs = vec![sandbox.0.clone()];
+    let mut count = 0;
+    while let Some(dir) = dirs.pop() {
+        for ent in fs::read_dir(dir)? {
+            let e = ent?;
+            let ty = e.file_type()?;
+            let p = e.path();
+            count += 1;
+            ensure!(count <= 1024, "too many workload outputs");
+            if ty.is_dir() {
+                dirs.push(p);
+                continue;
+            }
+            ensure!(ty.is_file(), "unsupported workload effect");
+            obs.files.insert(
+                p.strip_prefix(&sandbox.0)?.to_owned(),
+                crate::hash(&fs::read(p)?),
+            );
+        }
+    }
+    Ok(obs)
 }

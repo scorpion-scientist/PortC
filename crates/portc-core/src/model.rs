@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const SCHEMA: u32 = 1;
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub const SCHEMA: u32 = 2;
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
     pub sources: Vec<String>,
@@ -12,8 +12,9 @@ pub struct Config {
     pub compiler: Option<String>,
     pub workloads: Vec<String>,
     pub roots: Vec<String>,
+    pub thin: bool,
 }
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Command {
     pub file: PathBuf,
     pub dir: PathBuf,
@@ -65,6 +66,7 @@ pub struct Lowering {
     pub body: String,
     pub literals: Vec<u64>,
     pub returns_void: bool,
+    pub owned_length: Option<usize>,
     pub requires: Vec<String>,
     pub constraints: Vec<String>,
 }
@@ -165,6 +167,8 @@ pub struct Report {
     pub build: String,
     pub mode: String,
     pub root: PathBuf,
+    pub input: PathBuf,
+    pub stale: bool,
     pub config: Config,
     pub commands: Vec<Command>,
     pub toolchain: String,

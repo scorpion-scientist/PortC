@@ -7,6 +7,7 @@ mod lower;
 pub mod model;
 mod process;
 mod store;
+mod trace;
 mod verify;
 use anyhow::{ensure, Context, Result};
 use model::*;
@@ -40,6 +41,8 @@ pub enum Mode {
     Build,
     Translate,
     Verify,
+    Trace,
+    TraceVerify,
 }
 pub fn status(path: &Path, rollback: bool) -> Result<Report> {
     ensure!(
@@ -97,7 +100,7 @@ pub fn run(req: &Request) -> Result<Report> {
     let start = Instant::now();
     ensure!((1..=16).contains(&req.workers), "workers must be 1..16");
     ensure!(
-        req.trust || !matches!(req.mode, Mode::Verify),
+        req.trust || !matches!(req.mode, Mode::Verify | Mode::Trace | Mode::TraceVerify),
         "executing C requires --trust and a trusted project"
     );
     let say = |s: &str| {
@@ -129,7 +132,7 @@ pub fn run(req: &Request) -> Result<Report> {
     let d = &stage.0;
     fs::create_dir(d.join("facts"))?;
     let tools = build::tools(&specs, tmp)?;
-    let (mut stats, traces) = (
+    let (mut stats, mut traces) = (
         Stats {
             discovered: specs.len(),
             workers: req.workers,
@@ -190,6 +193,13 @@ pub fn run(req: &Request) -> Result<Report> {
             ))
         })
         .collect::<Result<BTreeMap<_, _>>>()?;
+    save(
+        &d.join("units.json"),
+        &units
+            .iter()
+            .map(|u| (&u.file, &u.key))
+            .collect::<BTreeMap<_, _>>(),
+    )?;
     let keys: Vec<_> = units.iter().map(|u| &u.key).collect();
     let build = hash(&serde_json::to_vec(&(
         SCHEMA, &cfg, &specs, &keys, &files, &tools,
@@ -216,8 +226,23 @@ pub fn run(req: &Request) -> Result<Report> {
             build::link(&specs, &root, &cfg, &objects, &executable, tmp)?;
         }
         stats.build_ms = t.elapsed().as_millis();
+        if matches!(req.mode, Mode::Trace | Mode::TraceVerify) {
+            ensure!(has_main, "trace requires main");
+            let t = Instant::now();
+            traces = trace::TraceRequest {
+                specs: &specs,
+                cfg: &cfg,
+                root: &root,
+                stage: d,
+                tmp,
+                reference: &executable,
+            }
+            .collect(&g)?;
+            stats.trace_ms = t.elapsed().as_millis();
+        }
     }
-    if matches!(req.mode, Mode::Translate | Mode::Verify) && !g.order.is_empty() {
+    if matches!(req.mode, Mode::Translate | Mode::Verify | Mode::TraceVerify) && !g.order.is_empty()
+    {
         let t = Instant::now();
         let dest = d.join("candidate");
         emit::package(&g, &dest, tmp, false)?;
@@ -232,7 +257,7 @@ pub fn run(req: &Request) -> Result<Report> {
                 .push("Rust crate compiled with forbid(unsafe_code)".into());
         }
         stats.translation_ms = t.elapsed().as_millis();
-        if req.mode == Mode::Verify {
+        if matches!(req.mode, Mode::Verify | Mode::TraceVerify) {
             say("verifying typed returns and post-call state against C");
             let t = Instant::now();
             let batch = verify::Batch {
@@ -252,9 +277,9 @@ pub fn run(req: &Request) -> Result<Report> {
             let groups: Vec<_> = groups.into_iter().collect();
             let checked = parallel(groups.len(), req.workers.min(4), |k| {
                 let (u, ids) = &groups[k];
-                Ok(batch.check(&g, *u, ids))
+                Ok(batch.isolate(&g, *u, ids))
             })?;
-            for ((_, ids), checks) in groups.into_iter().zip(checked) {
+            for (ids, checks) in checked.into_iter().flatten() {
                 match checks {
                     Err(err) => {
                         for i in ids {
@@ -315,7 +340,7 @@ pub fn run(req: &Request) -> Result<Report> {
     stats.parent_peak_kib = peak(libc::RUSAGE_SELF);
     stats.max_child_kib = peak(libc::RUSAGE_CHILDREN);
     stats.wall_ms = start.elapsed().as_millis();
-    let mut report=Report{schema:SCHEMA,revision:rev,build,mode:format!("{:?}",req.mode),root,config:cfg,commands:specs,toolchain:tools,stats,decisions:g.entries,files,previous,invalidated,traces,
+    let mut report=Report{schema:SCHEMA,revision:rev,build,input:req.input.canonicalize()?,stale:false,mode:format!("{:?}",req.mode),root,config:cfg,commands:specs,toolchain:tools,stats,decisions:g.entries,files,previous,invalidated,traces,
  conditions:vec!["Private Rust equivalents only. Original files, public ABI and callers remain C.".into(),"Linux x86-64 LP64, single thread, no external observation beyond declared state. Finite checks do not prove equivalence.".into()]};
     ensure!(check_fresh(&mut report), "inputs changed during run");
     store.commit(d, &report)?;

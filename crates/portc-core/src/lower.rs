@@ -1,4 +1,5 @@
 //! Structural lowering. Every unsupported construct has a diagnostic.
+mod owned;
 use crate::{front::*, model::*};
 use anyhow::{bail, ensure, Context, Result};
 use serde_json::Value as N;
@@ -184,6 +185,24 @@ impl Lower<'_> {
             self.param(n)?;
             return Ok("true".into());
         }
+        if kind(n) == "BinaryOperator" {
+            let (a, b) = (&n["inner"][0], &n["inner"][1]);
+            let code = op(n);
+            if matches!(code, "<" | "<=" | ">" | ">=" | "==" | "!=")
+                && !ty(a).contains('*')
+                && !ty(b).contains('*')
+            {
+                return Ok(format!("({} {code} {})", self.expr(a)?, self.expr(b)?));
+            }
+            if matches!(code, "&&" | "||") {
+                let left = self.condition(a)?;
+                let right = self.condition(b)?;
+                if left == "true" && code == "&&" {
+                    return Ok(right);
+                }
+                return Ok(format!("({left} {code} {right})"));
+            }
+        }
         Ok(truth(self.expr(n)?, self.t.num(ty(n))?))
     }
     fn expr(&mut self, n: &N) -> Result<String> {
@@ -199,7 +218,11 @@ impl Lower<'_> {
                     field(n, "value").parse::<u64>()?
                 };
                 self.literals.insert(num);
-                Ok(format!("({num}u64 as {t})"))
+                Ok(if kind(n) == "IntegerLiteral" {
+                    format!("{num}{t}")
+                } else {
+                    format!("({num}u64 as {t})")
+                })
             }
             "FloatingLiteral" => {
                 let f = field(n, "value").parse::<f64>()?;
@@ -252,11 +275,7 @@ impl Lower<'_> {
             "BinaryOperator" => {
                 let code = op(n);
                 if code == "&&" || code == "||" {
-                    return Ok(format!(
-                        "(({} {code} {}) as i32)",
-                        self.condition(a)?,
-                        self.condition(b)?
-                    ));
+                    return Ok(format!("({} as i32)", self.condition(n)?));
                 }
                 if matches!(code, "==" | "!=")
                     && [a, b]
@@ -270,6 +289,13 @@ impl Lower<'_> {
                     };
                     self.param(p)?;
                     return Ok(if code == "==" { "0i32" } else { "1i32" }.into());
+                }
+                if matches!(code, "<<" | ">>") {
+                    ensure!(kind(b) == "IntegerLiteral", "shift needs a literal bound");
+                    let amount = field(b, "value").parse::<u32>()?;
+                    ensure!(amount < t[1..].parse::<u32>()?, "shift exceeds word width");
+                    self.req.insert("signed shifts must be defined in C".into());
+                    return Ok(format!("(({}) {code} {amount})", self.expr(a)?));
                 }
                 let left = self.expr(a)?;
                 let right = self.expr(b)?;
@@ -308,18 +334,6 @@ impl Lower<'_> {
             "-" => "sub",
             "*" => "mul",
             "&" | "|" | "^" => return Ok(format!("(({l}) {code} ({r}))")),
-            "<<" | ">>" => {
-                let amount = r
-                    .trim_start_matches('(')
-                    .split_once("u64 as ")
-                    .context("shift needs constant bound")?
-                    .0
-                    .parse::<u32>()?;
-                ensure!(amount < t[1..].parse::<u32>()?, "shift exceeds word width");
-                self.req
-                    .insert("shift count and signed shift must be defined in C".into());
-                return Ok(format!("(({l}) {code} {amount})"));
-            }
             _ => bail!("operator {code} needs definedness or effect proof"),
         };
         if t.starts_with('i') {
@@ -558,14 +572,31 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
         });
     }
     ensure!(cx.params.len() <= 10, "more than ten parameters");
-    let lowered = if let Some(code) = cx.copy_loop(body)? {
+    let mut owned_length = None;
+    let owned = if ptrs == 0 && result == "u32" {
+        cx.owned(body)?
+    } else {
+        None
+    };
+    let lowered = if let Some((code, len)) = owned {
+        owned_length = Some(len);
+        code
+    } else if let Some(code) = cx.copy_loop(body)? {
         code
     } else {
         ensure!(ptrs <= 1, "multiple alias or extent obligations");
         if ptrs > 0 {
             cx.req.insert("non-null, aligned, initialized single object with exclusive mutable or shared read access for the call".into());
         }
-        cx.stmt(body)?
+        let mut block = cx.stmt(body)?;
+        if !void && kids(body).last().is_some_and(|n| kind(n) == "ReturnStmt") {
+            if let Some((prefix, expr)) = block.rsplit_once("return ") {
+                if let Some(tail) = expr.strip_suffix(";\n}") {
+                    block = format!("{prefix}{tail}\n}}");
+                }
+            }
+        }
+        block
     };
     ensure!(!void || ptrs > 0, "no observable scalar result");
     Ok(Lowering {
@@ -574,6 +605,7 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
         body: lowered,
         literals: cx.literals.into_iter().collect(),
         returns_void: void,
+        owned_length,
         requires: cx.req.into_iter().collect(),
         constraints: vec!["private API only, all input expressions have defined C behavior".into()],
     })

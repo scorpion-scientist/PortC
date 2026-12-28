@@ -3,11 +3,12 @@ use portc_core::{model::Report, Mode, Request};
 use std::{env, path::PathBuf};
 
 const HELP: &str = "PortC · deterministic private C to Rust reconstruction
-  portc analyze|build|translate|verify|migrate INPUT --output STORE [--workers N]
+  portc analyze|build|trace|translate|verify|migrate INPUT --output STORE [--workers N]
   portc status|report|rollback STORE
   portc explain STORE FUNCTION
 Options
   --verify       run behavioral checks with migrate
+  --trace        collect LLVM evidence before verification with migrate --verify
   --trust        permit native execution on a trusted project
   --clean        bypass prior unit and verification reuse
   --json         print the complete JSON report
@@ -18,6 +19,9 @@ fn show(r: &Report, out: &std::path::Path, json: bool) -> Result<()> {
     if json {
         println!("{}", serde_json::to_string_pretty(r)?);
         return Ok(());
+    }
+    if r.stale {
+        println!("STALE INPUTS · historical revision only, rerun verification");
     }
     let s = &r.stats;
     println!("{}  revision {}\n  {} units ({} cached) · {} functions · {} eligible\n  {} emitted · {} compiled · {} verified private bodies · {} mismatches\n  {} comparisons · {} ms · {} original C bodies retained",r.mode,r.revision,s.analyzed,s.cache_hits,s.functions,s.eligible,s.emitted,s.compiled,s.verified,s.mismatches,s.comparisons,s.wall_ms,s.remaining_c);
@@ -72,6 +76,7 @@ fn main() -> Result<()> {
         mode: match action.as_str() {
             "analyze" => Mode::Analyze,
             "build" => Mode::Build,
+            "trace" => Mode::Trace,
             "translate" | "migrate" => Mode::Translate,
             "verify" => Mode::Verify,
             _ => bail!("unknown command {action}\n{HELP}"),
@@ -82,6 +87,7 @@ fn main() -> Result<()> {
         quiet: false,
     };
     let mut json = false;
+    let mut trace = false;
     while let Some(a) = args.next() {
         match a.as_str() {
             "--output" | "-o" => req.output = args.next().context("missing directory")?.into(),
@@ -90,6 +96,7 @@ fn main() -> Result<()> {
             }
             "--trust" => req.trust = true,
             "--verify" if action == "migrate" => req.mode = Mode::Verify,
+            "--trace" if action == "migrate" => trace = true,
             "--clean" => req.clean = true,
             "--json" => json = true,
             "--quiet" => req.quiet = true,
@@ -100,6 +107,13 @@ fn main() -> Result<()> {
         !req.output.as_os_str().is_empty(),
         "choose an output store with --output"
     );
+    if trace {
+        ensure!(
+            req.mode == Mode::Verify,
+            "use migrate --trace with --verify or the separate trace command"
+        );
+        req.mode = Mode::TraceVerify;
+    }
     let report = portc_core::run(&req)?;
     show(&report, &req.output, json)?;
     ensure!(report.stats.mismatches == 0, "behavioral mismatch");

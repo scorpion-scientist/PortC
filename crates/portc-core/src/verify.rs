@@ -78,7 +78,8 @@ fn boundary(g: &Graph<'_>, i: usize) -> (String, String, usize) {
     let mut ro = String::new();
     for (j, p) in l.params.iter().enumerate() {
         let var = format!("pc_p{j}");
-        let sample = |d: usize| format!("pc_values[(pc_i+{})%{n}]", d * 5);
+        let sample =
+            |d: usize| format!("pc_values[(pc_i+{}+(pc_i/{n})*{})%{n}]", d * 5, 13 * d + 1);
         let (cv, rv) = conversion(&p.rust, &sample(j));
         let typ =
             p.c.trim_end_matches(" restrict")
@@ -87,7 +88,11 @@ fn boundary(g: &Graph<'_>, i: usize) -> (String, String, usize) {
                 .trim_start_matches("const ");
         match &p.kind {
             Kind::Value => {
-                if l.params
+                if l.owned_length == Some(j) {
+                    c += &format!("{typ} {var}=1+pc_i%64;\n");
+                    r += &format!("let {var}=1+(pc_i%64) as u32;\n");
+                } else if l
+                    .params
                     .iter()
                     .any(|x| matches!(x.kind,Kind::Slice{count,..} if count==j))
                 {
@@ -199,7 +204,19 @@ fn closure(g: &Graph<'_>, ids: &[usize]) -> BTreeSet<usize> {
     }
     seen
 }
+pub type Outcome = (Vec<usize>, Result<Vec<Verified>>);
 impl Batch<'_> {
+    // A single trapping function should not hide unrelated results in the same TU.
+    pub fn isolate(&self, g: &Graph<'_>, u: usize, ids: &[usize]) -> Vec<Outcome> {
+        let result = self.check(g, u, ids);
+        if result.is_ok() || ids.len() == 1 {
+            return vec![(ids.to_vec(), result)];
+        }
+        let (a, b) = ids.split_at(ids.len() / 2);
+        let mut rows = self.isolate(g, u, a);
+        rows.extend(self.isolate(g, u, b));
+        rows
+    }
     pub fn check(&self, g: &Graph<'_>, u: usize, ids: &[usize]) -> Result<Vec<Verified>> {
         let work = Scratch::new(self.tmp)?;
         let dir = &work.0;
@@ -251,6 +268,7 @@ impl Batch<'_> {
         } else {
             let driver = target.join("oracle.c");
             let mut objs: Vec<PathBuf> = vec![];
+            let mut checked_objs = vec![];
             for j in sources {
                 let s = &self.specs[j];
                 let o = dir.join(format!("{j}.o"));
@@ -270,7 +288,18 @@ impl Batch<'_> {
                     text(&o)?,
                 ]);
                 command(&args, &s.dir, dir)?;
-                objs.push(o)
+                objs.push(o);
+                if j != u {
+                    args[0] = "clang".into();
+                    let second = dir.join(format!("{j}.checked.o"));
+                    *args.last_mut().unwrap() = text(&second)?;
+                    args.extend([
+                        "-fsanitize=undefined".into(),
+                        "-fsanitize-trap=undefined".into(),
+                    ]);
+                    command(&args, &s.dir, dir)?;
+                    checked_objs.push(second);
+                }
             }
             let bin = dir.join("reference");
             let mut args = vec![spec.compiler.clone(), "-Wl,--gc-sections".into()];
@@ -308,7 +337,12 @@ impl Batch<'_> {
                 )?,
             )?;
             ensure!(
-                a.status == 0 && b.status == 0 && a.stderr.is_empty() && b.stderr.is_empty(),
+                a.status == 0
+                    && b.status == 0
+                    && a.stderr.is_empty()
+                    && b.stderr.is_empty()
+                    && a.files.is_empty()
+                    && b.files.is_empty(),
                 "nonzero status or diagnostic during comparison"
             );
             // Second oracle catches exercised undefined arithmetic, invalid shifts and misaligned access.
@@ -324,10 +358,8 @@ impl Batch<'_> {
                 "-fsanitize-trap=undefined".into(),
                 text(&driver)?,
             ]);
-            for o in &objs {
-                if o.file_name() != Some(std::ffi::OsStr::new(&format!("{u}.o"))) {
-                    args.push(text(o)?)
-                }
+            for o in &checked_objs {
+                args.push(text(o)?);
             }
             args.extend(self.cfg.link.clone());
             args.extend(["-o".into(), text(&checked)?]);

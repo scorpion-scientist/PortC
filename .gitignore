@@ -2,3 +2,4 @@
 .portc/
 __pycache__/
 *.pyc
+/native/build/

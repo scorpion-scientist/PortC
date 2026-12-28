@@ -53,6 +53,7 @@ fn collect(root: &Path, file: &Path, items: &mut Vec<PathBuf>) -> Result<()> {
             continue;
         }
         if ty.is_dir()
+            && !p.join(".portc-store").exists()
             && !matches!(
                 e.file_name().to_str(),
                 Some(".git" | "target" | "build" | ".portc")
@@ -197,11 +198,12 @@ impl Command {
             &d.0,
         )?;
         let deps = fs::read_to_string(deps)?.replace("\\\n", " ");
-        let includes = shlex::split(deps.split_once(':').context("invalid dependency output")?.1)
-            .context("invalid dependency path")?
-            .into_iter()
-            .map(|s| self.dir.join(s))
-            .collect();
+        let includes: Vec<PathBuf> =
+            shlex::split(deps.split_once(':').context("invalid dependency output")?.1)
+                .context("invalid dependency path")?
+                .into_iter()
+                .map(|s| self.dir.join(s))
+                .collect();
         let original = if self.compiler == "clang" {
             String::new()
         } else {
@@ -215,7 +217,10 @@ impl Command {
             SCHEMA,
             tools,
             self,
-            hash(&fs::read(&self.file)?),
+            includes
+                .iter()
+                .map(|f| fs::read(f).map(|s| hash(&s)))
+                .collect::<std::io::Result<Vec<_>>>()?,
             hash(&pp),
             original,
         ))?);
