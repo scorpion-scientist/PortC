@@ -125,6 +125,13 @@ pub fn run(
             cmd.env(var, v);
         }
     }
+    // rustup normally derives its location from HOME, which is private here.
+    if matches!(args[0].as_str(), "rustc" | "rustfmt") && std::env::var_os("RUSTUP_HOME").is_none()
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            cmd.env("RUSTUP_HOME", PathBuf::from(home).join(".rustup"));
+        }
+    }
     for (k, v) in env {
         cmd.env(k, v);
     }

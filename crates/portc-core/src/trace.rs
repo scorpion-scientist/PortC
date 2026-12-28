@@ -98,7 +98,7 @@ struct State {
     denials: usize,
     growth: usize,
     edges: Map<(usize, u64), usize>,
-    stores: Map<(usize, u64, u64), u64>,
+    stores: Map<(usize, u64), (u64, u64)>,
     identity: usize,
     read_after_write: usize,
     static_retention: usize,
@@ -163,6 +163,30 @@ impl State {
         } else {
             self.unknown_releases += 1;
         }
+    }
+    // Intervals are disjoint. A partially overwritten definition ceases
+    // to explain an entire read. Remove old pointer edges on byte writes too.
+    fn write(&mut self, id: usize, off: u64, width: u64, event: u64) {
+        if width == 0 {
+            return;
+        }
+        let end = off.saturating_add(width);
+        let begin = self
+            .stores
+            .range((id, 0)..=(id, off))
+            .next_back()
+            .filter(|((_, start), (bytes, _))| start.saturating_add(*bytes) > off)
+            .map_or(off, |((_, start), _)| *start);
+        let old = self
+            .stores
+            .range((id, begin)..(id, end))
+            .map(|(key, _)| *key)
+            .collect::<Vec<_>>();
+        for key in old {
+            self.stores.remove(&key);
+            self.edges.remove(&key);
+        }
+        self.stores.insert((id, off), (width, event));
     }
     fn link(&mut self, a: usize, off: u64, b: usize) {
         self.edges.insert((a, off), b);
@@ -361,19 +385,23 @@ fn decode(bytes: &[u8], sites: &Map<u64, Vec<String>>, dest: &Path) -> Result<Va
                     obj.last_access = index;
                     if matches!(op, "get" | "getp") {
                         obj.readers.insert(f.clone());
-                        writer = s.stores.get(&(i, off, n)).copied();
+                        writer = s
+                            .stores
+                            .get(&(i, off))
+                            .filter(|(width, _)| *width == n)
+                            .map(|(_, event)| *event);
                         if writer.is_some() {
                             s.read_after_write += 1
                         }
                     } else {
                         obj.writers.insert(f.clone());
-                        s.stores.insert((i, off, n), index);
+
                         if op == "put" && off == obj.next_byte {
                             obj.contiguous_writes += 1;
                             obj.next_byte = off + n;
                         }
+                        s.write(i, off, n, index);
                         if op == "putp" {
-                            s.edges.remove(&(i, off));
                             let owner = s.objects[i].kind.clone();
                             if let Some((j, _)) = y {
                                 let other = &mut s.objects[j];
@@ -699,6 +727,17 @@ mod tests {
         s.start(84, 12, "heap", 2, "grow").unwrap();
         assert_eq!(s.find(86), Some((1, 2)));
         assert_eq!(s.objects[1].prior_at_address, Some(0));
+    }
+    #[test]
+    fn partial_store_revokes_whole_definition() {
+        let mut s = State::default();
+        s.write(0, 0, 8, 1);
+        s.edges.insert((0, 0), 2);
+        s.write(0, 8, 8, 2);
+        s.write(0, 4, 2, 3);
+        assert!(!s.stores.contains_key(&(0, 0)));
+        assert!(s.edges.is_empty());
+        assert_eq!(s.stores[&(0, 8)], (8, 2));
     }
     #[test]
     fn lost_trace_refused() {

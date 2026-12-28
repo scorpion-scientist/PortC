@@ -197,22 +197,30 @@ impl Command {
             &self.dir,
             &d.0,
         )?;
-        let deps = fs::read_to_string(deps)?.replace("\\\n", " ");
-        let includes: Vec<PathBuf> =
-            shlex::split(deps.split_once(':').context("invalid dependency output")?.1)
-                .context("invalid dependency path")?
-                .into_iter()
-                .map(|s| self.dir.join(s))
-                .collect();
+        let dependencies = || -> Result<Vec<PathBuf>> {
+            let text = fs::read_to_string(&deps)?.replace("\\\n", " ");
+            Ok(
+                shlex::split(text.split_once(':').context("invalid dependency output")?.1)
+                    .context("invalid dependency path")?
+                    .into_iter()
+                    .map(|s| self.dir.join(s))
+                    .collect(),
+            )
+        };
+        let mut includes = dependencies()?;
         let original = if self.compiler == "clang" {
             String::new()
         } else {
-            hash(&command(
-                &self.args(&self.compiler, &["-E", "-dD"])?,
+            let native = command(
+                &self.args(&self.compiler, &["-E", "-dD", "-MD", "-MF", &text(&deps)?])?,
                 &self.dir,
                 &d.0,
-            )?)
+            )?;
+            includes.extend(dependencies()?);
+            hash(&native)
         };
+        includes.sort();
+        includes.dedup();
         let key = hash(&serde_json::to_vec(&(
             SCHEMA,
             tools,

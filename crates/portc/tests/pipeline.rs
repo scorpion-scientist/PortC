@@ -263,3 +263,28 @@ fn project_only_direct_reads_of_opaque_records() {
         .skip(1)
         .all(|d| d.decision == Unsupported));
 }
+
+#[test]
+fn contextual_observer_disagreement_is_not_an_approval() {
+    // The C probe includes the source, so this compiler constant changes.
+    // Neither a Rust build nor C probe agreement can override that discrepancy.
+    let t = Fixture::new("observer");
+    t.set("x.c", "int level(void){return __INCLUDE_LEVEL__;}");
+    let out = t.cmd(&["verify", "x.c", "--trust", "--json", "-o", "store"]);
+    assert!(!out.status.success());
+    let r = t.check(&["report", "store"]);
+    assert_eq!(r.stats.mismatches, 1);
+    assert_eq!(r.decisions[0].decision, Rejected);
+    assert!(r.decisions[0]
+        .evidence
+        .as_ref()
+        .unwrap()
+        .first_difference
+        .is_some());
+    assert!(!t
+        .0
+        .join("store/runs")
+        .join(r.revision)
+        .join("verified")
+        .exists());
+}

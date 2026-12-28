@@ -12,6 +12,9 @@ import time
 
 # name -> URL, SHA256, CMake target (or None), target-specific preparation
 projects = {
+    "json-c": ("https://codeload.github.com/json-c/json-c/tar.gz/refs/tags/json-c-0.18-20240915",
+               "3112c1f25d39eca661fe3fc663431e130cc6e2f900c081738317fba49d29e298",
+               "json-c", ["-DBUILD_SHARED_LIBS=OFF", "-DBUILD_STATIC_LIBS=ON"]),
     "zlib": ("https://zlib.net/fossils/zlib-1.3.1.tar.gz",
              "9a93b2b7dfdac77ceba5a558a580e74667dd6fede4585b91eefb60f03b72df23", "zlibstatic", []),
     "lz4": ("https://codeload.github.com/lz4/lz4/tar.gz/refs/tags/v1.10.0",
@@ -81,6 +84,9 @@ def evaluate(args, name, dirpath):
     record["decisions"] = dict(Counter(x["decision"] for x in rows))
     record["reasons"] = dict(Counter(re.sub(r'0x[0-9a-f]+', '<id>',
         x["reason"].splitlines()[0].split(";")[0].replace(dirpath,"<trial>")) for x in rows))
+    record["holds"] = [dict(name=x["name"], file=Path(x["file"]).name, line=x["line"],
+                       reason=x["reason"].splitlines()[0].replace(dirpath, "<trial>")[:200])
+                       for x in rows if x["decision"]=="unresolved"]
     record["evidence"] = [dict(name=x["name"], file=Path(x["file"]).name, line=x["line"],
                           decision=x["decision"], representation=x["representation"],
                           cases=x["evidence"]["cases"], c=x["evidence"]["digest_c"],
