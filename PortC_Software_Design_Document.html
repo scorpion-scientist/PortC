@@ -1,0 +1,457 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>PortC · Software Design Document</title>
+<style>
+:root{color-scheme:light;--paper:#f4f6fa;--ink:#142c42;--card:white;--soft:#ebf1f4;--border:#d6e0e4;--accent:#076457;--hint:#466073;--tint:#e1f7f0;--alert:#874713}
+:root[data-night=true]{color-scheme:dark;--paper:#101b24;--ink:#ecf1f3;--card:#192837;--soft:#1f3345;--border:#354c5d;--accent:#7ce6ce;--hint:#b5c6d3;--tint:#193f3e;--alert:#f5c28e}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);font:16px/1.64 system-ui,sans-serif;background:var(--paper);overflow-wrap:anywhere}
+header{background:#102d43;color:white;padding:42px max(5vw,22px);border-top:5px solid #54d0ba}header h1{font:500 clamp(2.1rem,5vw,4.3rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin:.34em 0}header p{color:#bad6de;margin:0}small,figcaption,.badge{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
+header small{color:#84ecd9}#layout{display:grid;grid-template-columns:255px minmax(0,960px);justify-content:center;gap:26px;padding:26px 3%}aside{position:sticky;top:14px;max-height:94vh;overflow:auto}input,button{color:inherit;background:var(--card);border:1px solid var(--border);padding:9px;border-radius:7px;font:inherit}input{width:100%;margin-bottom:8px}button{cursor:pointer;font-size:14px}nav a{display:block;padding:7px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--hint);font-size:14px}nav .sub{padding-left:23px;font-size:13px}nav a:hover,nav a.active{background:var(--tint);color:var(--accent);border-color:var(--accent)}nav{margin:12px 0}
+article>section{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:clamp(14px,3vw,39px);margin-bottom:23px}section{scroll-margin-top:15px}h1,h2,h3{letter-spacing:-.035em;line-height:1.18}article h1{font-size:2rem;margin:0 0 .8em}h2{margin-top:1.5em}a{color:var(--accent)}
+.scroll,figure,pre{overflow:auto}figure{padding:15px;margin:20px 0;border-radius:8px;background:var(--soft)}figcaption{color:var(--hint);margin-bottom:9px}svg{width:100%;min-width:595px}rect{fill:var(--card);stroke:var(--border);stroke-width:2}svg text{font:600 16px ui-sans-serif,system-ui;fill:var(--ink);text-anchor:middle}svg path{stroke:var(--accent);stroke-width:2}.arrow{marker-end:url(#tip)}
+table{width:100%;border-collapse:collapse;font-size:.88rem;line-height:1.5}th,td{padding:12px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left;min-width:8.5rem}th{background:var(--soft)}.badge{display:inline-block;border-radius:4px;padding:2px 7px;background:var(--soft);color:var(--hint)}.planned{color:var(--alert)}.shipped{background:var(--tint);color:var(--accent)}details{padding:14px;background:var(--soft);border-radius:9px;margin:18px 0}summary{cursor:pointer;font-weight:620}
+code{font:.91em/1.55 ui-monospace,monospace;background:var(--soft);padding:1px 3px;border-radius:4px}pre{background:#112b3d;color:#e7f5fd;padding:15px;border-radius:9px}pre code{background:none;padding:0}code .kw,code .cf,code .bu{color:#84ecd9}code .dt,code .st,code .dv,code .fl{color:#ffd399}code .fu,code .op{color:#94caff}
+@media(max-width:850px){#layout{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}aside{position:relative;top:0;max-height:none}nav{max-height:160px;overflow:auto}article h1{font-size:1.55rem}}
+@media print{aside,button{display:none}#layout{display:block;padding:0}body,header,article>section,pre{background:white;color:black;border:0;padding:0;font-size:10pt}header p,header small,article *{color:black!important}article>section{break-before:page}th,td{min-width:0;font-size:8pt;padding:5px}tr,figure,pre{break-inside:avoid}figure,pre,.scroll{overflow:visible}svg{min-width:0}svg text{fill:black}svg rect{fill:white}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}}
+</style></head><body><header><small>PortC &nbsp; / &nbsp; Engineering reference</small><h1>Software Design Document</h1><p>Deterministic C reconstruction · Rust generation · Evidence and revision control</p></header>
+<svg style="position:absolute;width:0;height:0;min-width:0" aria-hidden="true"><defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,0 8,4 0,8" fill="#229d89"/></marker></defs></svg>
+<div id="layout"><aside><input type="search" id="search" placeholder="Find a section or phrase" aria-label="Search section text"><button id="theme">Light / dark</button> <button id="expand">Expand notes</button><nav aria-label="Contents"></nav><small id="count"></small></aside><article><section id="executive-summary" class="level1">
+<h1>Executive summary</h1>
+<p><strong>PortC reconstructs a selected, reproducible C program into reviewable Rust under an explicit behavior contract.</strong> Its users are maintainers of working systems who need to reduce raw pointer exposure without breaking callers. A migration can change storage, interfaces and control flow together, provided every required observable is accounted for. It must be possible to inspect why a decision was made and to revoke it.</p>
+<p>The first release targets trusted, deterministic, single-threaded Linux C projects. The delivery unit is a generated private Rust API with the original C preserved. A user may inspect thousands of files while changing only a few functions. This design tracks those counts separately. A complete application migration also requires callers, configuration, ABI, environment and resource behavior to move together. That remains a longer-term objective.</p>
+<p><strong>Feasibility.</strong> The five studies established working building blocks, a narrow safe subset and a serious boundary problem. The pointer graph inside a component may be clear while a different file still observes identity or failure. Keep uncertainty explicit. No model, learned ranking, hosted inference, fallback service or GPU is part of PortC.</p>
+<figure><figcaption>Architecture</figcaption><svg viewBox="0 0 875 211" role="img" aria-label="Architecture"><rect x="17" y="12" width="236" height="64" rx="10"/><text x="135" y="50">Build inputs &gt; Typed units &gt; Linked facts &gt; Obligations &gt; Rust region &gt; Comparison</text><path class="arrow" d="M253 44h58"/></svg></figure>
+<section id="how-to-read-this-specification" class="level2">
+<h2>How to read this specification</h2>
+<p><span class="badge research">Research</span> means measured in earlier experiments. <span class="badge planned">Design</span> describes the target architecture. <span class="badge shipped">Implemented</span> denotes a tested subset listed in the release section. Examples are contracts and test cases, never default approvals. Timings describe the indicated environment only.</p>
+</section>
+<section id="release-ledger" class="level2">
+<h2>Release ledger</h2>
+<p><span class="badge planned">Design baseline</span> Pre-implementation specification. All prior performance and coverage numbers refer to experiments. No application code has shipped.</p>
+</section>
+</section>
+<section id="research-consolidation" class="level1">
+<h1>Research consolidation</h1>
+<p>The complete prior archives stay with the project owner. Paths below are relative to the corresponding unpacked phase. Phase 5 includes the earlier ZIPs as a nested chain. The design review compared every archived file with the unpacked trees, verified the nested manifests and reran the offline evidence audit. There were 1,138, 2,080, 4,554, 817 and 2,603 files respectively including their manifests. The codebase does not require those archives at runtime.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Study</th>
+<th>Demonstrated</th>
+<th>Failure or uncertainty</th>
+<th>Engineering action</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1 • Behavioral boundary</td>
+<td>15 graph cases agreed across C builds. Three corruptions changed 3, 3 and 12 rows. A fallible arena and a fixed representation agreed within a limited observer.</td>
+<td>Fixed storage lost allocation hook behavior. The 14 list exports remained unsafe in compatibility output.</td>
+<td>Preserve initialization, identity, untouched output and cleanup. Reuse the control protocol from <code>experiments/reference.py</code> and <code>experiments/graph</code>.</td>
+</tr>
+<tr class="even">
+<td>2 • Context and translation</td>
+<td>12 C2Rust compatibility cases, all still unsafe interfaces. A deterministic extension increased verified private scalar results from 2 to 6 on a 12-function panel.</td>
+<td>Misunderstanding inputs and missing emitters both caused failures. No complete safe project slice.</td>
+<td>Separate eligibility from evidence and count manually supplied adapters. See <code>comprehension.md</code>, <code>scripts/baseline.py</code> and <code>results.csv</code>.</td>
+</tr>
+<tr class="odd">
+<td>3 • Mapping and ownership</td>
+<td>Four supplied mappings recovered. Six initialized views matched 4,416 comparisons. A finite constraint pass eliminated 91 of 96 plans.</td>
+<td>A new rounding case differed 513 times in 516 tests. Four passing graph templates still depended on supplied implementations.</td>
+<td>Preserve exact typed operations and view assumptions. Port concepts from <code>scripts/mapping.py</code>, <code>scripts/scalar.py</code> and <code>scripts/increment.py</code>.</td>
+</tr>
+<tr class="even">
+<td>4 • Linked revisions</td>
+<td>Typed interpreter and Rust matched 20,020 observations over 26 related builds. Twelve revisions matched clean results. Losing identity appeared in 256 of 2,048 executions with equal returns.</td>
+<td>Three macro variants caused 1,024 discrepancies each. Zero eligible return spellings among 210 candidates made the 20-caller sample incapable of testing the proposed rule.</td>
+<td>Bind expanded source to its build. Require development positives and negatives before testing transfer. See <code>typed/pairs.py</code>, <code>life/engine.py</code> and <code>field/code/field.py</code>.</td>
+</tr>
+<tr class="odd">
+<td>5 • Integration and scale</td>
+<td>39,074 events over 50 streams. 226 heap epochs. Four list clients with 52 assertions and two held stream adapters passed. 2,670 weakly connected sources indexed in a multi-target corpus.</td>
+<td>All three analysis arms gave 13 passing rows, 3 vetoes and 2 holds. A 518-command graph stream missed a lost write. A single executable included 423 sources and only one guarded Rust kernel with a manual unsafe boundary.</td>
+<td>Treat selective tracing as a source of witnesses. Adapt <code>trace/probes.cc</code> and <code>lifetime.py</code>. Replace name-bound <code>policy.py</code> and line-based <code>templates.py</code>. Compare <code>results/decisions.csv</code>, <code>results/hybrid.json</code> and <code>results/scale.csv</code>.</td>
+</tr>
+</tbody>
+</table></div>
+<details>
+<summary>
+Evidence that changed the architecture
+</summary>
+<ul>
+<li>A second run changed all 50 raw pointer streams but preserved every decoded history. Use creation ordinals and offsets, never numeric address equality between processes.</li>
+<li>A denied grow left an interior view readable. A successful grow at the same base ended the former epoch. Model survival and value flow separately.</li>
+<li>A fully drained list permits both give-and-return and client-only policies. Observing an attached node freed by the destructor removes the latter under an owner-only rule. Allow delegated destruction and both fit again. Preserve that ambiguity.</li>
+<li>A shared write was observable only on a later read through a second path. A directed probe exposed the missed update in 32/32 follow-ups. The snapshot must carry both the writer and the distinguishing use.</li>
+<li>The first design proposed SQLite for every fact. A file-backed, immutable unit cache initially reduces schema and concurrency risk. Add indexed relations when measured query latency or memory warrants the cost. SQLite with one writer is the first candidate. Graph semantics must remain independent of storage.</li>
+<li>Executing 557,125 calls through the broader numerical shim did not certify array validity. ABI compatibility and native Rust coverage have different denominators. Never silently replace a public entry point.</li>
+</ul>
+</details>
+</section>
+<section id="functional-requirements" class="level1">
+<h1>Functional requirements</h1>
+<p>Each row is a product requirement. The release ledger defines current coverage. A missing requirement with an effect on a proposed change forces a hold.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>ID and interface</th>
+<th>Input and prerequisite</th>
+<th>Observable result and acceptance</th>
+<th>Failure path</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>F01 Capture</td>
+<td>Root, build commands and toolchain</td>
+<td>Record TUs, paths, definitions, includes, flags and target. Recreate the selected build.</td>
+<td>Ambiguous commands or link settings require explicit selection.</td>
+</tr>
+<tr class="even">
+<td>F02 Extract</td>
+<td>Well-formed compiled translation unit</td>
+<td>Typed declarations, definitions, expressions, source spans, records, function pointers and diagnostics</td>
+<td>Reject parse errors. Retain unsupported node kinds.</td>
+</tr>
+<tr class="odd">
+<td>F03 Connect</td>
+<td>Stable symbols and target manifest</td>
+<td>Resolve internal and unique external calls, shared data, escapes and propagated effects.</td>
+<td>Unknown and duplicate definitions stay open.</td>
+</tr>
+<tr class="even">
+<td>F04 Observe</td>
+<td>Trusted workload plus exact executable</td>
+<td>Preserve status and ordered effects. Validate instrumented reference against clean C.</td>
+<td>Timeout, dropped events, nondeterminism or unexpected writes block use.</td>
+</tr>
+<tr class="odd">
+<td>F05 Infer</td>
+<td>Operation profile, aliases, use sites and ownership constraints</td>
+<td>Explain survivors and witnesses for exclusions.</td>
+<td>An ambiguous responsibility that affects behavior stays open.</td>
+</tr>
+<tr class="even">
+<td>F06 Generate</td>
+<td>Closed candidate and typed IR</td>
+<td>Produce safe, readable Rust plus source mapping and outstanding boundary obligations.</td>
+<td>No unimplemented stub can be accepted.</td>
+</tr>
+<tr class="odd">
+<td>F07 Verify</td>
+<td>Separate C and Rust binaries, same inputs</td>
+<td>Compare declared observations. Require an executed behavioral check for each acceptance.</td>
+<td>Save first differing input, origin, observed values and status.</td>
+</tr>
+<tr class="even">
+<td>F08 Decide</td>
+<td>Build-scoped evidence</td>
+<td>Distinguish pending, accepted under conditions, rejected, unresolved, unsupported and invalidated.</td>
+<td>Unknown external effects cannot pass on test success.</td>
+</tr>
+<tr class="odd">
+<td>F09 Persist</td>
+<td>Snapshot and dependency versions</td>
+<td>Avoid work on unchanged units. Publish coherent revisions, protect edits and support rollback.</td>
+<td>Retain previous revision if publication is interrupted.</td>
+</tr>
+<tr class="even">
+<td>F10 Operate</td>
+<td>CLI or library request</td>
+<td>Human diagnostics, JSON, operation counts, timings, machine-readable refusals.</td>
+<td>Fail loudly on invalid configuration, resource limits and infrastructure faults.</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="quality-attributes" class="level1">
+<h1>Quality attributes</h1>
+<ul>
+<li><strong>Reliability and reproducibility.</strong> Identity includes compiler, flags, target, ordered library inputs, versions and content. Commit only complete revisions. Different worker schedules must produce equivalent canonical facts, source and decisions. Logs and timestamps are separate observations.</li>
+<li><strong>Performance and memory.</strong> Report cold, warm and edited builds separately. Bound active commands, AST sizes, trace length, elapsed time and worker count. Aim for linear storage in facts and edges. File count by itself says little about frontend cost.</li>
+<li><strong>Security.</strong> Compilers and workloads execute trusted project code. Require explicit permission for native execution. Use fresh directories, process groups, minimal environment, file and CPU limits and no core dumps. External isolation remains mandatory for hostile inputs. Keep sensitive command lines and addresses local.</li>
+<li><strong>Portability.</strong> One target ABI per run. Model C integer ranks, alignment, byte order, char signedness and floating environment. No extrapolation from LP64 to Windows, GPU code or embedded targets. Introduce a target matrix only with target-native test oracles.</li>
+<li><strong>Maintainability and extensibility.</strong> A grammar extension requires typed extraction, eligibility, emission, adversarial examples and an independent oracle. Frontend versions are replaceable. Keep host orchestration separate from target semantics.</li>
+<li><strong>Testability and observability.</strong> Reconstruct paths from a decision to a build, input, rule, counterexample and source range. Preserve counts for every abstention. Timing instrumentation must never affect a semantic digest.</li>
+</ul>
+</section>
+<section id="architecture-and-data-flow" class="level1">
+<h1>Architecture and data flow</h1>
+<figure><figcaption>Components</figcaption><svg viewBox="0 0 875 211" role="img" aria-label="Components"><rect x="17" y="12" width="236" height="64" rx="10"/><text x="135" y="50">CLI / API &gt; Coordinator &gt; Clang workers &gt; Graph solver &gt; Region emitter &gt; Evidence store</text><path class="arrow" d="M253 44h58"/></svg></figure>
+<figure><figcaption>Data flow</figcaption><svg viewBox="0 0 875 211" role="img" aria-label="Data flow"><rect x="17" y="12" width="236" height="64" rx="10"/><text x="135" y="50">Commands &gt; Preprocessing &gt; Local facts &gt; Summaries &gt; Candidates &gt; Artifacts</text><path class="arrow" d="M253 44h58"/></svg></figure>
+<p>The coordinator owns revision transitions. Workers consume immutable inputs and return values tagged by build and unit. Every replacement is conditional on a particular observation boundary. This allows local proofs to compose and prevents unrelated units from conferring approval. The system supports discovery, dry generation, conditional verification and opt-in diagnosis. New evidence only changes a decision after the dependent predicates are recomputed.</p>
+<figure><figcaption>Sequence · One revision</figcaption><svg viewBox="0 0 875 310" role="img" aria-label="Sequence · One revision"><text x="90" y="24">Coordinator</text><path d="M90 36v265" stroke-dasharray="3 4"/><text x="265" y="24">Compiler</text><path d="M265 36v265" stroke-dasharray="3 4"/><text x="440" y="24">C oracle</text><path d="M440 36v265" stroke-dasharray="3 4"/><text x="615" y="24">Rust verifier</text><path d="M615 36v265" stroke-dasharray="3 4"/><text x="790" y="24">Store</text><path d="M790 36v265" stroke-dasharray="3 4"/><text x="177.5" y="67">extract and lower</text><path class="arrow" d="M90 76H265"/><text x="177.5" y="109">typed expressions</text><path class="arrow" d="M265 118H90"/><text x="265.0" y="151">compile and execute</text><path class="arrow" d="M90 160H440"/><text x="352.5" y="193">replay equal inputs</text><path class="arrow" d="M90 202H615"/><text x="352.5" y="235">observed differences</text><path class="arrow" d="M615 244H90"/><text x="440.0" y="277">commit complete evidence</text><path class="arrow" d="M90 286H790"/></svg></figure>
+<section id="component-contracts" class="level2">
+<h2>Component contracts</h2>
+<p>Let B be source plus preprocessed bytes, A the AST size, V functions and objects, E graph edges, b effect bits, K candidates, R events, L live intervals, Q validation cases and W active workers. Complexity excludes external compilers unless stated. Each contract has adversarial acceptance tests.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Subsystem and entry</th>
+<th>Structure, dependencies and result</th>
+<th>Algorithm and typical cost</th>
+<th>Failure and regression</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Capture • discover</td>
+<td>Commands, cwd, flag arrays and host tools → ordered UnitSpec set</td>
+<td>Parse compilation database or explicit inputs. Normalize execution paths, reject conflicting variants. O(B + V log V)</td>
+<td>Ambiguous flags, missing generated headers. Test spaces and defines.</td>
+</tr>
+<tr class="even">
+<td>Compiler • extract</td>
+<td>UnitSpec → Clang JSON AST, canonical types, resolved declarations and source locations</td>
+<td>One compiler per active TU, reduce AST to facts and bounded lowering. O(A) beyond Clang</td>
+<td>Header origin, expansion and cast handling. Test shadowed identifiers and typedefs.</td>
+</tr>
+<tr class="odd">
+<td>Semantics • lower</td>
+<td>Typed expressions → value conversions, locals, guards and calls</td>
+<td>Ordered AST visitor. Capture every cast, explicit wrapping arithmetic and short circuit. O(A)</td>
+<td>Reject unmodeled operations. Test widths, sign conversion, overflow and guarded operations.</td>
+</tr>
+<tr class="even">
+<td>Knowledge • link</td>
+<td>Local and external symbols, writes, callback edges → summaries</td>
+<td>Qualified symbol index, reverse worklist. O(b(V + E)) with compact IDs</td>
+<td>Hold duplicate or missing callees. Test same static name and cycles.</td>
+</tr>
+<tr class="odd">
+<td>Aliases • connect</td>
+<td>Pointer expressions → access, transfer and offset constraints</td>
+<td>Flow-sensitive facts where available. Future inclusion worklist can reach O(V³)</td>
+<td>Do not infer exclusivity from a missing edge. Test writes through a second name.</td>
+</tr>
+<tr class="even">
+<td>Trace • observe</td>
+<td>Instrumentation map, executable and stdin → logical events</td>
+<td>LLVM operations, per-run interval map and frame stack. O(R log L) before overlapping memory ranges</td>
+<td>Loss, abnormal return or divergence makes a stream unusable. Test resize and trace saturation.</td>
+</tr>
+<tr class="odd">
+<td>Structures • classify</td>
+<td>Observed stores, access strides, link changes and probes → alternatives</td>
+<td>Fit operation rules then discard incompatible identity, order and growth policies. O(KR)</td>
+<td>Insufficient evidence for FIFO leaves both sequence orders open. Test renamed code.</td>
+</tr>
+<tr class="even">
+<td>Ownership • constrain</td>
+<td>Creation, aliases, escapes and releases → candidate owners</td>
+<td>Finite capability checks. Enumerating a block with n binary choices costs O(2ⁿ) worst case</td>
+<td>Bound exploration and preserve remaining hypotheses. Test delegated destruction.</td>
+</tr>
+<tr class="odd">
+<td>Rust • emit</td>
+<td>Accepted grammar and transitive dependencies → source, API and locations</td>
+<td>Stable naming and deterministic dependency order. O(A + E) plus formatting</td>
+<td>No guessed ABI or placeholder implementations. Compile clean output and check diagnostics.</td>
+</tr>
+<tr class="even">
+<td>Oracle • compare</td>
+<td>Separate binaries, typed inputs → observed state, output and differences</td>
+<td>Stable boundary, seeded and directed tests. O(Q × execution cost)</td>
+<td>Missing comparison is unresolved. Test deliberate corruption and stderr.</td>
+</tr>
+<tr class="odd">
+<td>Decision • resolve</td>
+<td>Requirements, closed dependencies and comparison records → verdict</td>
+<td>Contradiction first, then missing facts, then eligibility. Propagate failed dependencies. O(V + E) per worklist pass</td>
+<td>Tests passing cannot override a missing requirement. Test invalidation.</td>
+</tr>
+<tr class="even">
+<td>Parallel • schedule</td>
+<td>Jobs ordered by dependencies → sorted result stream</td>
+<td>Bounded workers for independent TUs. Strongly connected components are indivisible for recursive summaries. O(V + E) scheduling</td>
+<td>Fatal worker error cancels publication. Test one, two and four workers.</td>
+</tr>
+<tr class="odd">
+<td>Storage • commit</td>
+<td>Cache and complete snapshot → current revision</td>
+<td>Content identities, staging, lock, atomic rename and checked rollback. O(changed bytes + manifest)</td>
+<td>Stale state, manual edits, interrupted staging. Inject corruption and compare a clean run.</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="representation-boundaries" class="level2">
+<h2>Representation boundaries</h2>
+<p>Keep compiler-native layout, token expansion and type rules in Clang. Preserve the fully qualified C signature and exact build context when a Rust interface differs. The compact IR consists of declarations, typed operations, relation edges, proposed lowerings and their assumptions. A source reference uses a TU, file and line together. A future relational index should support queries for all reachable writers, affected callers, escaping parameters and the justification of each emitted statement. Source text remains available to the reviewer.</p>
+<figure><figcaption>Dependencies</figcaption><svg viewBox="0 0 875 211" role="img" aria-label="Dependencies"><rect x="17" y="12" width="236" height="64" rx="10"/><text x="135" y="50">Source / flags &gt; TU identity &gt; Callee facts &gt; Caller closure &gt; Plan version &gt; Verdict</text><path class="arrow" d="M253 44h58"/></svg></figure>
+</section>
+<section id="trust-boundary-and-lifecycle" class="level2">
+<h2>Trust boundary and lifecycle</h2>
+<p>A scoped decision is valid only for its exact revision and contract. An old revision is useful for replay. It cannot authorize a changed build. Use a single writer, stage on the destination filesystem, reject edited outputs and atomically change a pointer to an immutable revision. Preserve user work even on errors. A rollback changes which evidence is selected. It does not edit C inputs.</p>
+<div class="sourceCode" id="cb1"><pre class="sourceCode rust"><code class="sourceCode rust"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="kw">enum</span> Decision <span class="op">{</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a>    PendingVerification<span class="op">,</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a>    AcceptedUnderConditions<span class="op">,</span></span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a>    Rejected<span class="op">,</span></span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a>    Unresolved<span class="op">,</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    Unsupported<span class="op">,</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    Invalidated<span class="op">,</span></span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
+<p>The enum illustrates states. Serialized names and schema are versioned in the implementation. A source mismatch is an invalidation even if the generated bytes happen to match.</p>
+</section>
+</section>
+<section id="mathematical-and-algorithmic-foundations" class="level1">
+<h1>Mathematical and algorithmic foundations</h1>
+<section id="observational-correctness" class="level2">
+<h2>Observational correctness</h2>
+<p>For a configured build b, admitted state/input pairs D and observer O, require <strong>∀(s,x) ∈ D, O(Cᵦ(s,x)) = O(R(s,x))</strong> for deterministic behavior. Equivalence of pointer configurations uses a partial bijection between corresponding live identities preserving offsets, equality, reachable edges and permitted mutations. Never compare addresses across processes. Differential testing establishes equality only on its finite tested subset. Undefined C supplies no usable oracle. Unspecified order requires a set of permitted traces or a refusal.</p>
+<details>
+<summary>
+Observable obligations and nonfunctional cost
+</summary>
+<p>The observer can include return bits, stdout, stderr, exit status, order, changed fields, file state, externally visible callbacks, denial behavior and cleanup. Choose it before running candidates. A security-relevant guard must survive even when ordinary runs never fail. Require a concrete test of each admitted failure mode. Treat internal allocator calls as observable if hooks are part of the contract. A speedup cannot excuse a changed result.</p>
+</details>
+</section>
+<section id="static-analysis" class="level2">
+<h2>Static analysis</h2>
+<p>Build a directed graph G = (V,E) of functions, external effects, global data and dependencies. Reachability and Tarjan SCC decomposition are O(V + E). For may-effects on a finite lattice, S(f) = local(f) ∪ ⋃ S(g) for g in callees(f). Start from local facts. Every bit is inserted at most once per vertex. A reverse worklist avoids scanning all callers for each change. On deletion reset the closure of both old and new inverse edges. Pure union loses branch correlations.</p>
+<pre class="text"><code>queue ← functions with local effects
+while queue contains f
+    for each caller p of f
+        joined ← effects[p] union effects[f]
+        if joined differs from effects[p]
+            effects[p] ← joined
+            enqueue p</code></pre>
+<ul>
+<li><strong>Control and data flow.</strong> A structured visitor models sequenced statements and lazy branches. Future CFG edges should distinguish early exits and cleanup. At a join, reaching definitions use union and definite initialization uses intersection. SSA assigns one name per definition and φ values at merges. Reuse LLVM SSA for low-level queries instead of rebuilding its optimizer. Keep source-level signedness alongside IR.</li>
+<li><strong>Abstract interpretation.</strong> Must and may facts have different consumers. An interval or bitmask proof may discharge a cast or bounds guard. Widen loops and hold unknown values when a proof depends on precision. Do not model C signed overflow as a defined Rust panic. Preserve implicit conversions in typed order.</li>
+<li><strong>Points-to and escape.</strong> For assignment p = q, propagate Pt(q) ⊆ Pt(p). A store through p contributes to each pointed-to location. A possible global store, returned borrowed pointer or unmodeled callee opens an obligation. A dynamic access witnesses one possibility. A future inclusion analysis and memory SSA are precision improvements, not current general proofs.</li>
+<li><strong>Slicing.</strong> Start with a field, alias or observed event at risk. Follow backward definitions and guards, then forward all callers that can observe the change. For a fixed dependence graph this is O(V + E). Missing dependencies reach an unknown node.</li>
+</ul>
+</section>
+<section id="allocation-and-shape" class="level2">
+<h2>Allocation and shape</h2>
+<p>For address a inside [base, base + size), use (run, kind, creation ordinal, a − base). The same numeric base may refer to many epochs. Successful nonzero realloc terminates its previous epoch and preserves a prefix of min(old size, new size) bytes. Denial preserves the existing epoch. Pointer copies change reachability. Ownership changes require a separate obligation. One-past, overlapping allocators, integer casts and missing lifetime events require conservative handling.</p>
+<p>For proposed operation profiles compare movement order, count deltas, stride, gate, failure and visibility. Example growth invariant for a doubling policy with n initialized bytes and logical capacity c:</p>
+<div class="sourceCode" id="cb3"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span>n <span class="op">==</span> c<span class="op">)</span> <span class="op">{</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">unsigned</span> <span class="dt">char</span> <span class="op">*</span>fresh <span class="op">=</span> realloc<span class="op">(</span>data<span class="op">,</span> <span class="dv">2</span> <span class="op">*</span> c<span class="op">);</span></span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>fresh<span class="op">)</span> <span class="cf">return</span> <span class="op">-</span><span class="dv">1</span><span class="op">;</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a>    data <span class="op">=</span> fresh<span class="op">;</span></span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a>    c <span class="op">*=</span> <span class="dv">2</span><span class="op">;</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a>data<span class="op">[</span>n<span class="op">++]</span> <span class="op">=</span> value<span class="op">;</span></span></code></pre></div>
+<p>Rust Vec is admissible only when the capacity policy and all outstanding views are modeled. An exposed node identity can require stable IDs or a central owner. A shared cycle can use generations and nonowning edges. Explicitly compare against unique storage, slices, VecDeque, sets, maps, heaps, weak references and custom representations. Complexity requirements such as sorted iteration or bounded front removal are obligations. A hash table cannot replace visible order by default.</p>
+</section>
+<section id="constraint-solving-and-verification" class="level2">
+<h2>Constraint solving and verification</h2>
+<p>Let H be a finite menu of representations. For each required predicate classify a candidate as established, contradicted or open. Remove contradicted choices and keep open choices unresolved. Rank established choices lexicographically by behavior, safety, simplicity, convention, allocation cost, runtime, maintenance and unsafe surface. Try an explicit owner and scoped references before runtime sharing. Never insert a lock merely to satisfy the borrow checker. For cycles constrain the liveness of references separately from the liveness of owners.</p>
+<p>Candidate enumeration is effective for small sets. For unresolved high-cost predicates, future bounded symbolic execution can solve path constraints for a witness. Guard against exponential paths. A bounded proof may check a loop-free integer expression by comparing defined bit-vector semantics and asking for a counterexample. Report bounds, assumptions and solver timeout. Neither a solver nor formal proof is a dependency for the initial release.</p>
+</section>
+</section>
+<section id="repository-and-delivery" class="level1">
+<h1>Repository and delivery</h1>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Path</th>
+<th>Responsibility</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><code>Cargo.toml</code>, <code>Cargo.lock</code></td>
+<td>Workspace, pinned dependency resolution, build profiles</td>
+</tr>
+<tr class="even">
+<td><code>crates/portc-core/src</code></td>
+<td>Configuration, command limits, frontend, typed generation, graph, trace, inference, verification, transactions and evidence</td>
+</tr>
+<tr class="odd">
+<td><code>crates/portc/src</code></td>
+<td>CLI adapter and human or machine output</td>
+</tr>
+<tr class="even">
+<td><code>native</code></td>
+<td>Optional LLVM instrumentation and recorder. Separate ABI from the generated safe crate</td>
+</tr>
+<tr class="odd">
+<td><code>examples</code>, <code>tests</code></td>
+<td>Small reproducible workloads, contracts and regressions</td>
+</tr>
+<tr class="even">
+<td><code>benchmarks</code>, <code>scripts</code></td>
+<td>Evaluation, fixture acquisition, release and reproduction</td>
+</tr>
+<tr class="odd">
+<td><code>docs</code>, <code>docs/adr</code></td>
+<td>This design source, renderer and decision records</td>
+</tr>
+<tr class="even">
+<td><code>.github/workflows</code></td>
+<td>Continuous checks where repository permissions allow</td>
+</tr>
+</tbody>
+</table></div>
+<div class="sourceCode" id="cb4"><pre class="sourceCode sh"><code class="sourceCode bash"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="ex">portc</span> analyze ./project <span class="at">--output</span> ./evidence <span class="at">--workers</span> 2</span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="ex">portc</span> migrate ./project <span class="at">--output</span> ./evidence <span class="at">--verify</span> <span class="at">--trust</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="ex">portc</span> status ./evidence</span></code></pre></div>
+<p>Commands in this design are examples. Consult the versioned README for required trust settings and the supported configuration. A user must opt in to executing native tests. The original tree stays under the developer’s own version control.</p>
+</section>
+<section id="roadmap-and-acceptance-gates" class="level1">
+<h1>Roadmap and acceptance gates</h1>
+<p>Estimates are planning assumptions for one full-time compiler engineer familiar with Rust and C. Status is updated in the release ledger. Each row depends on the previous output unless described separately.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Gate</th>
+<th>Deliverable and acceptance</th>
+<th>Risk and estimate</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>M0 • Oracle</td>
+<td>Execute real C and independent Rust, save differences, catch known mutations.</td>
+<td>Incomplete observer, 3–5 days</td>
+</tr>
+<tr class="even">
+<td>M1 • Build and index</td>
+<td>Accurate dependency keys, target membership and cross-TU facts. Parse known real projects and compare schedules.</td>
+<td>Toolchain variety, 2–4 weeks</td>
+</tr>
+<tr class="odd">
+<td>M2 • Private changes</td>
+<td>Generate typed scalar operations and borrowed views. Reject unmodeled conversions and unsafe external effects.</td>
+<td>Definedness and control flow, 3–6 weeks</td>
+</tr>
+<tr class="even">
+<td>M3 • Revision workflow</td>
+<td>Cache hits and clean equality, revoked approvals on mutation, rollback, crash tests.</td>
+<td>Publication races, 2–4 weeks</td>
+</tr>
+<tr class="odd">
+<td>M4 • Object diagnostics</td>
+<td>Recover resize and alias histories, confirm output neutrality and reject losses. Can progress after M1.</td>
+<td>Trace size and provenance, 3–6 weeks</td>
+</tr>
+<tr class="even">
+<td>M5 • Collection migration</td>
+<td>Generate a private collection and coordinate users, preserve failure and reject observable stale views.</td>
+<td>Discovering the observer boundary, 4–8 weeks</td>
+</tr>
+<tr class="odd">
+<td>M6 • Transfer</td>
+<td>Freeze before external testing, verify multiple interacting regions, measure memory and edit cost at 2,000+ units.</td>
+<td>Hidden caller contracts and engineering effort, 4–8 weeks</td>
+</tr>
+</tbody>
+</table></div>
+<p><strong>Research gates.</strong> Require an unseen project after changing any primary rule. Keep unsupported declarations in the denominator. Separate parsed units, linked functions, emitted bodies, passing cases and complete replacements. Aim to widen the verified domain with independent oracles. Do not extrapolate success from a toy family or a structural scan.</p>
+</section>
+</article></div>
+<script>
+const root=document.documentElement,q=s=>document.querySelector(s),topics=[...document.querySelectorAll('article section')];
+root.dataset.night=matchMedia('(prefers-color-scheme:dark)').matches;
+q('#theme').onclick=()=>root.dataset.night=root.dataset.night!=='true';
+const items=topics.map((s,i)=>{const a=document.createElement('a');a.href='#'+s.id;a.textContent=s.firstElementChild.textContent;a.className=s.classList.contains('level1')?'':'sub';q('nav').append(a);a.onclick=()=>{for(const b of document.links)b.classList.remove('active');a.classList.add('active')};return [s,a,s.textContent.toLowerCase()]});
+q('#search').oninput=()=>{let v=q('#search').value.toLowerCase().trim(),n=0;for(const [s,a,txt] of items){a.hidden=!txt.includes(v);a.style.display=a.hidden?'none':'';if(!a.hidden)n++}q('#count').textContent=n+' sections'};
+const expand=()=>document.querySelectorAll('details').forEach(e=>e.open=true);q('#expand').onclick=expand;window.onbeforeprint=expand;
+</script></body></html>
