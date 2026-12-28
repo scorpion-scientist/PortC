@@ -4,28 +4,147 @@
 :root[data-night=true]{color-scheme:dark;--paper:#101b24;--ink:#ecf1f3;--card:#192837;--soft:#1f3345;--border:#354c5d;--accent:#7ce6ce;--hint:#b5c6d3;--tint:#193f3e;--alert:#f5c28e}
 *{box-sizing:border-box}body{margin:0;color:var(--ink);font:16px/1.64 system-ui,sans-serif;background:var(--paper);overflow-wrap:anywhere}
 header{background:#102d43;color:white;padding:42px max(5vw,22px);border-top:5px solid #54d0ba}header h1{font:500 clamp(2.1rem,5vw,4.3rem)/1.05 Georgia,serif;letter-spacing:-.04em;margin:.34em 0}header p{color:#bad6de;margin:0}small,figcaption,.badge{font:600 12px/1.6 ui-monospace,monospace;letter-spacing:.07em;text-transform:uppercase}
-header small{color:#84ecd9}#layout{display:grid;grid-template-columns:255px minmax(0,960px);justify-content:center;gap:26px;padding:26px 3%}aside{position:sticky;top:14px;max-height:94vh;overflow:auto}input,button{color:inherit;background:var(--card);border:1px solid var(--border);padding:9px;border-radius:7px;font:inherit}input{width:100%;margin-bottom:8px}button{cursor:pointer;font-size:14px}nav a{display:block;padding:7px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--hint);font-size:14px}nav .sub{padding-left:23px;font-size:13px}nav a:hover,nav a.active{background:var(--tint);color:var(--accent);border-color:var(--accent)}nav{margin:12px 0}
+header small{color:#84ecd9}#layout{display:grid;grid-template-columns:255px minmax(0,960px);justify-content:center;gap:26px;padding:26px 3%}aside{position:sticky;top:14px;max-height:94vh;overflow:auto}input,button{color:inherit;background:var(--card);border:1px solid var(--border);padding:9px;border-radius:7px;font:inherit}input{width:100%;margin-bottom:8px}button{cursor:pointer;font-size:14px}nav a{display:block;padding:7px 10px;border-left:3px solid transparent;text-decoration:none;color:var(--hint);font-size:14px}nav a[hidden]{display:none!important} nav .sub{padding-left:23px;font-size:13px}nav a:hover,nav a.active{background:var(--tint);color:var(--accent);border-color:var(--accent)}nav{margin:12px 0}
 article>section{background:var(--card);border:1px solid var(--border);border-radius:13px;padding:clamp(14px,3vw,39px);margin-bottom:23px}section{scroll-margin-top:15px}h1,h2,h3{letter-spacing:-.035em;line-height:1.18}article h1{font-size:2rem;margin:0 0 .8em}h2{margin-top:1.5em}a{color:var(--accent)}
 .scroll,figure,pre{overflow:auto}figure{padding:15px;margin:20px 0;border-radius:8px;background:var(--soft)}figcaption{color:var(--hint);margin-bottom:9px}svg{width:100%;min-width:595px}rect{fill:var(--card);stroke:var(--border);stroke-width:2}svg text{font:600 16px ui-sans-serif,system-ui;fill:var(--ink);text-anchor:middle}svg path{stroke:var(--accent);stroke-width:2}.arrow{marker-end:url(#tip)}
 table{width:100%;border-collapse:collapse;font-size:.88rem;line-height:1.5}th,td{padding:12px;border-bottom:1px solid var(--border);vertical-align:top;text-align:left;min-width:8.5rem}th{background:var(--soft)}.badge{display:inline-block;border-radius:4px;padding:2px 7px;background:var(--soft);color:var(--hint)}.planned{color:var(--alert)}.shipped{background:var(--tint);color:var(--accent)}details{padding:14px;background:var(--soft);border-radius:9px;margin:18px 0}summary{cursor:pointer;font-weight:620}
 code{font:.91em/1.55 ui-monospace,monospace;background:var(--soft);padding:1px 3px;border-radius:4px}pre{background:#112b3d;color:#e7f5fd;padding:15px;border-radius:9px}pre code{background:none;padding:0}code .kw,code .cf,code .bu{color:#84ecd9}code .dt,code .st,code .dv,code .fl{color:#ffd399}code .fu,code .op{color:#94caff}
 @media(max-width:850px){#layout{grid-template-columns:minmax(0,1fr);gap:12px;padding:13px}aside{position:relative;top:0;max-height:none}nav{max-height:160px;overflow:auto}article h1{font-size:1.55rem}}
-@media print{aside,button{display:none}#layout{display:block;padding:0}body,header,article>section,pre{background:white;color:black;border:0;padding:0;font-size:10pt}header p,header small,article *{color:black!important}article>section{break-before:page}th,td{min-width:0;font-size:8pt;padding:5px}tr,figure,pre{break-inside:avoid}figure,pre,.scroll{overflow:visible}svg{min-width:0}svg text{fill:black}svg rect{fill:white}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}}
-</style></head><body><header><small>PortC &nbsp; / &nbsp; Engineering reference</small><h1>Software Design Document</h1><p>Deterministic C reconstruction · Rust generation · Evidence and revision control</p></header>
+@media print{*{print-color-adjust:exact}nav,input{display:none}aside,button{display:none}#layout{display:block;padding:0}body,header,article>section,pre{background:white;color:black;border:0;padding:0;font-size:10pt}header p,header small,article *{color:black!important}article>section{break-before:page}th,td{min-width:0;font-size:8pt;padding:5px}tr,figure,pre{break-inside:avoid}figure,pre,.scroll{overflow:visible}svg{min-width:0}svg text{fill:black}svg rect{fill:white}h1,h2,h3{break-after:avoid}pre{white-space:pre-wrap}}
+</style></head><body><header><small>PortC &nbsp; / &nbsp; Engineering reference &nbsp; / &nbsp; v0.1.0</small><h1>Software Design Document</h1><p>Deterministic C reconstruction · Rust generation · Evidence and revision control</p></header>
 <svg style="position:absolute;width:0;height:0;min-width:0" aria-hidden="true"><defs><marker id="tip" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><polygon points="0,0 8,4 0,8" fill="#229d89"/></marker></defs></svg>
 <div id="layout"><aside><input type="search" id="search" placeholder="Find a section or phrase" aria-label="Search section text"><button id="theme">Light / dark</button> <button id="expand">Expand notes</button><nav aria-label="Contents"></nav><small id="count"></small></aside><article><section id="executive-summary" class="level1">
 <h1>Executive summary</h1>
 <p><strong>PortC reconstructs a selected, reproducible C program into reviewable Rust under an explicit behavior contract.</strong> Its users are maintainers of working systems who need to reduce raw pointer exposure without breaking callers. A migration can change storage, interfaces and control flow together, provided every required observable is accounted for. It must be possible to inspect why a decision was made and to revoke it.</p>
-<p>The first release targets trusted, deterministic, single-threaded Linux C projects. The delivery unit is a generated private Rust API with the original C preserved. A user may inspect thousands of files while changing only a few functions. This design tracks those counts separately. A complete application migration also requires callers, configuration, ABI, environment and resource behavior to move together. That remains a longer-term objective.</p>
+<p>The first release targets trusted, deterministic, single-threaded Linux C projects. The primary delivery unit is a generated private Rust API with the original C preserved. Selected no-input programs also receive a separate executable. A user may inspect thousands of files while changing only a few functions. This design tracks those counts separately. A complete application migration also requires callers, configuration, ABI, environment and resource behavior to move together. That remains a longer-term objective.</p>
 <p><strong>Feasibility.</strong> The five studies established working building blocks, a narrow safe subset and a serious boundary problem. The pointer graph inside a component may be clear while a different file still observes identity or failure. Keep uncertainty explicit. No model, learned ranking, hosted inference, fallback service or GPU is part of PortC.</p>
 <figure><figcaption>Architecture</figcaption><svg viewBox="0 0 875 211" role="img" aria-label="Architecture"><rect x="17" y="12" width="236" height="64" rx="10"/><text x="135" y="50">Build inputs &gt; Typed units &gt; Linked facts &gt; Obligations &gt; Rust region &gt; Comparison</text><path class="arrow" d="M253 44h58"/></svg></figure>
 <section id="how-to-read-this-specification" class="level2">
 <h2>How to read this specification</h2>
 <p><span class="badge research">Research</span> means measured in earlier experiments. <span class="badge planned">Design</span> describes the target architecture. <span class="badge shipped">Implemented</span> denotes a tested subset listed in the release section. Examples are contracts and test cases, never default approvals. Timings describe the indicated environment only.</p>
 </section>
-<section id="release-ledger" class="level2">
-<h2>Release ledger</h2>
-<p><span class="badge planned">Design baseline</span> Pre-implementation specification. All prior performance and coverage numbers refer to experiments. No application code has shipped.</p>
+<section id="release-ledger-0.1.0" class="level2">
+<h2>Release ledger • 0.1.0</h2>
+<p><span class="badge shipped">Implemented</span> The command-line application and core library work on trusted, single-threaded x86-64 Linux projects. The engineering preview preserves all original sources. The design describes both the current system and the broader target. Use this ledger to distinguish them.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Gate</th>
+<th>Evidence in this release</th>
+<th>Remaining work</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>M0 • Reference</td>
+<td>Native C, checked C and Rust probes. A changed arithmetic operation affected 122 of 366 observations. All three shared-graph corruptions were detected.</td>
+<td>Link test domains to legal caller states. Check unobserved effects and boundaries.</td>
+</tr>
+<tr class="even">
+<td>M1 • Build</td>
+<td>Selected CMake databases, explicit source lists, GCC and Clang compilation, transitive headers, linked effects, local origin constraints and selected target builds.</td>
+<td>Full build recipes, header implementations, ABI matrix, memory SSA and interprocedural alias summaries.</td>
+</tr>
+<tr class="odd">
+<td>M2 • Rust</td>
+<td>Nine of ten functions in the two-file records example passed 1,068 comparisons. A separate no-input program reproduced its two lines, file state and exit code 12.</td>
+<td>General I/O, callbacks, global state, caller migration and public API replacement.</td>
+</tr>
+<tr class="even">
+<td>M3 • Revision</td>
+<td>Header and leaf edits, invalidation, reuse, manifest refusal, clean-output equality, rollback and relocation tests.</td>
+<td>Exhaustive crash injection, deduplication and toolchain/environment tracking.</td>
+</tr>
+<tr class="odd">
+<td>M4 • Diagnostics</td>
+<td>LLVM full and selected modes, epochs, direct pointer stores, live links, identity, resize outcomes, denial schedules and file-state checks. Trace loss blocks publication.</td>
+<td>Arbitrary byte copies, one-past provenance, custom allocators and concurrent programs.</td>
+</tr>
+<tr class="even">
+<td>M5 • Ownership</td>
+<td>One bounded Vec lifetime, scoped borrows, read-only projections, disjoint slice copying and partial policy elimination.</td>
+<td>Discover and migrate unknown containers with their clients. Disambiguate delegated destruction.</td>
+</tr>
+<tr class="odd">
+<td>M6 • Transfer</td>
+<td>Real libraries, worker-count equality and 2,048-file generated stress.</td>
+<td>Large real application migration and representative performance studies.</td>
+</tr>
+</tbody>
+</table></div>
+<section id="measured-transfer" class="level3">
+<h3>Measured transfer</h3>
+<p><span class="badge research">Application measurement</span> Across six C library targets, PortC analyzed <strong>221 files and 1,453 functions</strong>. It emitted and compiled 26 safe Rust bodies. Of those, 25 matched on 2,776 completed observations under declared conditions. A checked C driver trapped on the other. There were 1,419 unsupported functions and nine holds in total. No C ABI was replaced.</p>
+<div class="scroll"><table>
+
+<thead>
+<tr class="header">
+<th>Target</th>
+<th style="text-align: right;">Function definitions</th>
+<th style="text-align: right;">Verified private equivalents</th>
+<th>Interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>zlib 1.3.1</td>
+<td style="text-align: right;">152</td>
+<td style="text-align: right;">3</td>
+<td>First frozen transfer</td>
+</tr>
+<tr class="even">
+<td>LZ4 1.10.0</td>
+<td style="text-align: right;">278</td>
+<td style="text-align: right;">4</td>
+<td>First frozen transfer</td>
+</tr>
+<tr class="odd">
+<td>libpng 1.6.44</td>
+<td style="text-align: right;">464</td>
+<td style="text-align: right;">5</td>
+<td>Known family, after fixing AST transport</td>
+</tr>
+<tr class="even">
+<td>c-algorithms</td>
+<td style="text-align: right;">198</td>
+<td style="text-align: right;">7</td>
+<td>Development retest after field projection, originally zero</td>
+</tr>
+<tr class="odd">
+<td>CLAPACK BLAS</td>
+<td style="text-align: right;">151</td>
+<td style="text-align: right;">0</td>
+<td>Explicit array and alias contracts missing</td>
+</tr>
+<tr class="even">
+<td>json-c 0.18</td>
+<td style="text-align: right;">210</td>
+<td style="text-align: right;">6</td>
+<td>Additional frozen transfer, two scalar projections</td>
+</tr>
+</tbody>
+</table></div>
+<p>The first libpng attempt hit a 128 MiB file limit. The frontend now reads a bounded AST pipe and decodes one declaration at a time. An independent GCC UBSan replay reproduced signed overflow in the generated private call to png_safe_add. Its checked invocation does not establish reachability through the library’s public API. The decision remains unresolved.</p>
+<details>
+<summary>
+Scalability, incremental costs and independent checks
+</summary>
+<ul>
+<li>An earlier application build verified 2,048 connected synthetic arithmetic functions with 249,856 comparisons in 411.028 s. A later compile-only run emitted identical Rust in 102.885 s. There is no general migration estimate in that experiment.</li>
+<li>On a 192-file synthetic family the one, two and four worker times were 15.859, 8.531 and 7.699 s. All three Rust and decision digests agreed. The host quota was two CPUs. Timings are individual runs.</li>
+<li>A 128-file cold verification took 23.833 s, an unchanged rerun 4.394 s, a leaf edit 4.647 s and clean recomputation 24.334 s. The edited and clean source and decision hashes matched.</li>
+<li>Initial repeated runs changed ten observation digests because file-local names incorporated absolute paths. Project-relative names fixed this for sources inside the root. Two optimized runs across all six targets then agreed on all 25 accepted evidence records.</li>
+<li>The shared graph produced 1,953 full events. Reduced detail under a selected root produced 615. The queue had zero tracked live heap allocations after normal execution and each of three forced allocation denials. Both return transfer and delegated destruction fit the observed normal run.</li>
+</ul>
+</details>
+</section>
+<section id="operational-contract" class="level3">
+<h3>Operational contract</h3>
+<p>The shipped schema is 5. Run <code>portc verify INPUT --trust -o STORE</code> for differential checks. Use <code>portc migrate INPUT --verify --trace --trust -o STORE</code> to include LLVM diagnostics. An intact run contains a JSON report, function decisions, a unit index, facts, a manifest and conditional artifacts. A pending candidate is separate from the accepted crate. Inspect the documented domain, especially non-null, initialization, disjointness, arithmetic and allocation assumptions. Keep manual changes outside the store.</p>
+<p>The app requires trusted compilers and project inputs. Its resource limits and temporary directories do not isolate filesystem, network or process permissions. Use a disposable external environment for unfamiliar code. The full result matrix and replay commands ship in <code>benchmarks/RESULTS.md</code> and <code>TESTING.md</code>.</p>
+<p><span class="badge planned">Next engineering gate</span> Recover signed ranges, nullability and escape information for one projected accessor and its actual callers. Evaluate swapped callers, neighboring-field mutations and failure transitions under an independent observer before replacing a real boundary.</p>
+</section>
 </section>
 </section>
 <section id="research-consolidation" class="level1">
@@ -223,7 +342,7 @@ Evidence that changed the architecture
 <tr class="odd">
 <td>Aliases • connect</td>
 <td>Pointer expressions → access, transfer and offset constraints</td>
-<td>Flow-sensitive facts where available. Future inclusion worklist can reach O(V³)</td>
+<td>Local flow-insensitive inclusion today. Generalized inclusion can reach O(V³)</td>
 <td>Do not infer exclusivity from a missing edge. Test writes through a second name.</td>
 </tr>
 <tr class="even">
@@ -293,7 +412,7 @@ Evidence that changed the architecture
 <span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>    Unsupported<span class="op">,</span></span>
 <span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>    Invalidated<span class="op">,</span></span>
 <span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="op">}</span></span></code></pre></div>
-<p>The enum illustrates states. Serialized names and schema are versioned in the implementation. A source mismatch is an invalidation even if the generated bytes happen to match.</p>
+<p>The enum lists the implemented states. Serialized names and schema are versioned in the implementation. A source mismatch is an invalidation even if the generated bytes happen to match.</p>
 </section>
 </section>
 <section id="mathematical-and-algorithmic-foundations" class="level1">
@@ -328,7 +447,7 @@ while queue contains f
 <section id="allocation-and-shape" class="level2">
 <h2>Allocation and shape</h2>
 <p>For address a inside [base, base + size), use (run, kind, creation ordinal, a − base). The same numeric base may refer to many epochs. Successful nonzero realloc terminates its previous epoch and preserves a prefix of min(old size, new size) bytes. Denial preserves the existing epoch. Pointer copies change reachability. Ownership changes require a separate obligation. One-past, overlapping allocators, integer casts and missing lifetime events require conservative handling.</p>
-<p>For proposed operation profiles compare movement order, count deltas, stride, gate, failure and visibility. Example growth invariant for a doubling policy with n initialized bytes and logical capacity c:</p>
+<p>For proposed operation profiles compare movement order, count deltas, stride, gate, failure and visibility. The following example illustrates doubling with n initialized bytes and a nonzero logical capacity c, assuming size arithmetic stays in range.</p>
 <div class="sourceCode" id="cb3"><pre class="sourceCode c"><code class="sourceCode c"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="op">(</span>n <span class="op">==</span> c<span class="op">)</span> <span class="op">{</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a>    <span class="dt">unsigned</span> <span class="dt">char</span> <span class="op">*</span>fresh <span class="op">=</span> realloc<span class="op">(</span>data<span class="op">,</span> <span class="dv">2</span> <span class="op">*</span> c<span class="op">);</span></span>
 <span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="op">(!</span>fresh<span class="op">)</span> <span class="cf">return</span> <span class="op">-</span><span class="dv">1</span><span class="op">;</span></span>

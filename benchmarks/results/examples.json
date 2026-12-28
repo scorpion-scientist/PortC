@@ -20,14 +20,14 @@
       "workers": 2,
       "comparisons": 1068,
       "verified_from_cache": 0,
-      "build_ms": 46,
-      "analysis_ms": 65,
-      "translation_ms": 44,
-      "verification_ms": 421,
+      "build_ms": 29,
+      "analysis_ms": 60,
+      "translation_ms": 49,
+      "verification_ms": 426,
       "trace_ms": 0,
-      "wall_ms": 647,
+      "wall_ms": 652,
       "parent_peak_kib": 11008,
-      "max_child_kib": 108836
+      "max_child_kib": 108184
     },
     "traces": [],
     "decisions": [
@@ -44,8 +44,8 @@
         "decision": "accepted_under_conditions",
         "representation": "typed value function",
         "comparisons": 122,
-        "digest_c": "08b2581cb404e22a91597419ce9965d7b39faa06f5337b83fece8de49de7229d",
-        "digest_rust": "08b2581cb404e22a91597419ce9965d7b39faa06f5337b83fece8de49de7229d"
+        "digest_c": "eb718c05dc9f139663d3e00892b549e2f296d6ee7b0b416a770591719819c8a5",
+        "digest_rust": "eb718c05dc9f139663d3e00892b549e2f296d6ee7b0b416a770591719819c8a5"
       },
       {
         "name": "masked",
@@ -141,14 +141,14 @@
       "workers": 2,
       "comparisons": 239,
       "verified_from_cache": 0,
-      "build_ms": 66,
-      "analysis_ms": 78,
-      "translation_ms": 95,
-      "verification_ms": 402,
+      "build_ms": 68,
+      "analysis_ms": 103,
+      "translation_ms": 93,
+      "verification_ms": 422,
       "trace_ms": 0,
-      "wall_ms": 717,
+      "wall_ms": 758,
       "parent_peak_kib": 11136,
-      "max_child_kib": 97696
+      "max_child_kib": 103312
     },
     "traces": [],
     "decisions": [
@@ -165,8 +165,8 @@
         "decision": "accepted_under_conditions",
         "representation": "typed value function",
         "comparisons": 116,
-        "digest_c": "8660ca6a6b513610bcc9b6ee5c756b99a010fbfa7490c7cf1a69cbb3413c030c",
-        "digest_rust": "8660ca6a6b513610bcc9b6ee5c756b99a010fbfa7490c7cf1a69cbb3413c030c"
+        "digest_c": "166c8088f73cec4ba0d62c9b098edfc9c0ebb05b2793bf15255e9861ad0af429",
+        "digest_rust": "166c8088f73cec4ba0d62c9b098edfc9c0ebb05b2793bf15255e9861ad0af429"
       },
       {
         "name": "adjust",
@@ -199,14 +199,14 @@
       "workers": 2,
       "comparisons": 122,
       "verified_from_cache": 0,
-      "build_ms": 30,
-      "analysis_ms": 86,
-      "translation_ms": 45,
-      "verification_ms": 249,
+      "build_ms": 29,
+      "analysis_ms": 62,
+      "translation_ms": 196,
+      "verification_ms": 259,
       "trace_ms": 0,
-      "wall_ms": 488,
+      "wall_ms": 619,
       "parent_peak_kib": 11264,
-      "max_child_kib": 107428
+      "max_child_kib": 112936
     },
     "traces": [],
     "decisions": [
@@ -241,14 +241,14 @@
       "workers": 2,
       "comparisons": 0,
       "verified_from_cache": 0,
-      "build_ms": 125,
-      "analysis_ms": 119,
+      "build_ms": 77,
+      "analysis_ms": 82,
       "translation_ms": 0,
       "verification_ms": 0,
-      "trace_ms": 154,
-      "wall_ms": 473,
+      "trace_ms": 125,
+      "wall_ms": 362,
       "parent_peak_kib": 11264,
-      "max_child_kib": 65784
+      "max_child_kib": 66012
     },
     "traces": [
       {
@@ -271,7 +271,7 @@
         "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "live_heaps": 0,
         "multiple_parents_seen": true,
-        "native_us": 2883,
+        "native_us": 2698,
         "neutral": true,
         "next_probes": [
           "detach and reinsert the same element before disposal",
@@ -287,7 +287,7 @@
         "static_retention": 0,
         "status": 0,
         "thin": false,
-        "traced_us": 2702,
+        "traced_us": 2753,
         "unknown_release": 0,
         "unmapped_accesses": 0
       }
@@ -341,14 +341,14 @@
       "workers": 2,
       "comparisons": 128,
       "verified_from_cache": 0,
-      "build_ms": 86,
-      "analysis_ms": 96,
-      "translation_ms": 39,
-      "verification_ms": 245,
-      "trace_ms": 329,
-      "wall_ms": 876,
+      "build_ms": 67,
+      "analysis_ms": 92,
+      "translation_ms": 35,
+      "verification_ms": 246,
+      "trace_ms": 287,
+      "wall_ms": 799,
       "parent_peak_kib": 11264,
-      "max_child_kib": 103064
+      "max_child_kib": 98780
     },
     "traces": [
       {
@@ -369,7 +369,7 @@
         "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "live_heaps": 0,
         "multiple_parents_seen": false,
-        "native_us": 2823,
+        "native_us": 2748,
         "neutral": true,
         "next_probes": [
           "detach and reinsert the same element before disposal"
@@ -383,7 +383,7 @@
         "static_retention": 0,
         "status": 0,
         "thin": false,
-        "traced_us": 2742,
+        "traced_us": 2718,
         "unknown_release": 0,
         "unmapped_accesses": 0
       },
@@ -403,7 +403,7 @@
         "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "live_heaps": 0,
         "multiple_parents_seen": false,
-        "native_us": 2848,
+        "native_us": 2633,
         "neutral": true,
         "next_probes": [],
         "observed_objects": 9,
@@ -415,7 +415,7 @@
         "static_retention": 0,
         "status": 2,
         "thin": false,
-        "traced_us": 2731,
+        "traced_us": 2592,
         "unknown_release": 0,
         "unmapped_accesses": 0
       },
@@ -435,7 +435,7 @@
         "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "live_heaps": 0,
         "multiple_parents_seen": false,
-        "native_us": 2831,
+        "native_us": 2594,
         "neutral": true,
         "next_probes": [],
         "observed_objects": 17,
@@ -447,7 +447,7 @@
         "static_retention": 0,
         "status": 2,
         "thin": false,
-        "traced_us": 3015,
+        "traced_us": 2581,
         "unknown_release": 0,
         "unmapped_accesses": 0
       },
@@ -469,7 +469,7 @@
         "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
         "live_heaps": 0,
         "multiple_parents_seen": false,
-        "native_us": 2991,
+        "native_us": 2592,
         "neutral": true,
         "next_probes": [
           "detach and reinsert the same element before disposal"
@@ -483,7 +483,7 @@
         "static_retention": 0,
         "status": 2,
         "thin": false,
-        "traced_us": 2923,
+        "traced_us": 2701,
         "unknown_release": 0,
         "unmapped_accesses": 0
       }
@@ -587,14 +587,14 @@
       "workers": 2,
       "comparisons": 0,
       "verified_from_cache": 0,
-      "build_ms": 68,
-      "analysis_ms": 96,
+      "build_ms": 70,
+      "analysis_ms": 199,
       "translation_ms": 0,
       "verification_ms": 0,
-      "trace_ms": 271,
-      "wall_ms": 505,
+      "trace_ms": 257,
+      "wall_ms": 592,
       "parent_peak_kib": 11264,
-      "max_child_kib": 64900
+      "max_child_kib": 65260
     },
     "traces": [
       {
@@ -615,7 +615,7 @@
         "input": "9a271f2a916b0b6ee6cecb2426f0b3206ef074578be55d9bc94f6f3fe3ab86aa",
         "live_heaps": 0,
         "multiple_parents_seen": false,
-        "native_us": 2794,
+        "native_us": 2730,
         "neutral": true,
         "next_probes": [
           "force denial at the first successful growth and read old data"
@@ -629,7 +629,7 @@
         "static_retention": 1,
         "status": 0,
         "thin": false,
-        "traced_us": 3229,
+        "traced_us": 2610,
         "unknown_release": 0,
         "unmapped_accesses": 0
       },
@@ -651,7 +651,7 @@
         "input": "4355a46b19d348dc2f57c046f8ef63d4538ebb936000f3c9ee954a27460dd865",
         "live_heaps": 0,
         "multiple_parents_seen": false,
-        "native_us": 2967,
+        "native_us": 2598,
         "neutral": true,
         "next_probes": [],
         "observed_objects": 12,
@@ -663,7 +663,7 @@
         "static_retention": 1,
         "status": 0,
         "thin": false,
-        "traced_us": 2955,
+        "traced_us": 2651,
         "unknown_release": 0,
         "unmapped_accesses": 0
       }
@@ -724,7 +724,7 @@
       "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "live_heaps": 0,
       "multiple_parents_seen": true,
-      "native_us": 2748,
+      "native_us": 2767,
       "neutral": true,
       "next_probes": [
         "detach and reinsert the same element before disposal",
@@ -740,7 +740,7 @@
       "static_retention": 0,
       "status": 0,
       "thin": true,
-      "traced_us": 2638,
+      "traced_us": 2706,
       "unknown_release": 0,
       "unmapped_accesses": 0
     }
@@ -765,7 +765,7 @@
       "input": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
       "live_heaps": 0,
       "multiple_parents_seen": false,
-      "native_us": 2728,
+      "native_us": 2834,
       "neutral": true,
       "next_probes": [],
       "observed_objects": 2,
@@ -777,7 +777,7 @@
       "static_retention": 0,
       "status": 0,
       "thin": false,
-      "traced_us": 2649,
+      "traced_us": 2955,
       "unknown_release": 0,
       "unmapped_accesses": 0
     }

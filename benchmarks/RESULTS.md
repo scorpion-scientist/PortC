@@ -62,3 +62,9 @@ The [generator](scale.py) emits a shared header, a common arithmetic function an
 * Resize success created two epochs. The denial run retained a readable interior alias and one epoch. Forced recorder overflow blocked publication. Working-file comparison was exercised separately. Observations of the queue, graph and resize mechanisms do not constitute Rust translations.
 
 All measurements concern the named inputs. Never average the synthetic structural result with the library transfer rate to estimate project completion.
+
+## Independent replay and relocation
+
+[Optimized PortC](results/optimized) reproduced all second-freeze library counts. Ten static-function observation hashes changed between the original two temporary checkout roots. The tag prefix included a hash of the absolute source path. File-local symbol identities now use project-relative paths for sources within the root. The unit cache still uses the configured location. An added regression deliberately moves a project.
+
+The final optimized binary was run twice in independent directories, repeating preparation and verification of all six libraries. [Run A](results/relocated-a), [run B](results/relocated-b) and the [comparison](results/relocation.json) preserve the results. The [checker](compare.py) asserted identical counts, decision histograms, and complete per-function evidence summaries including both observation hashes, names, source file, line, cases and representation for the 25 accepted functions. It does not assert identical timings, revision IDs or diagnostic strings. Output names outside the project root may still depend on absolute paths.

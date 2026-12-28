@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const SCHEMA: u32 = 4;
+pub const SCHEMA: u32 = 5;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
@@ -25,6 +25,7 @@ pub struct Command {
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 pub struct Unit {
     pub file: PathBuf,
+    pub logical_path: PathBuf,
     pub key: String,
     pub includes: Vec<PathBuf>,
     pub declarations: Vec<Decl>,

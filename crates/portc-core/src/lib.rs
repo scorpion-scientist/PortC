@@ -153,12 +153,14 @@ pub fn run(req: &Request) -> Result<Report> {
         let (key, includes) = c
             .preprocess(tmp, &tools)
             .with_context(|| format!("preprocessing {}", c.file.display()))?;
+        let logical_path = c.file.strip_prefix(&root).unwrap_or(&c.file);
+        let key = hash(&serde_json::to_vec(&(key, logical_path))?);
         let rel = format!("facts/{key}.json");
         let mut u = if let Some(prev) = oldpath.map(|p| p.join(&rel)).filter(|p| p.is_file()) {
             hits.fetch_add(1, Ordering::Relaxed);
             read::<Unit>(&prev)?
         } else {
-            front::extract(c, tmp, key.clone(), includes.clone())
+            front::extract(c, tmp, key.clone(), includes.clone(), logical_path)
                 .with_context(|| format!("indexing {}", c.file.display()))?
         };
         ensure!(

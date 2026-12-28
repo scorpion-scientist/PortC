@@ -1,0 +1,146 @@
+{
+  "project": "zlib",
+  "selected_files": 15,
+  "application_exit": 0,
+  "seconds": 2.906,
+  "stats": {
+    "discovered": 15,
+    "parsed": 15,
+    "analyzed": 15,
+    "cache_hits": 0,
+    "functions": 152,
+    "eligible": 3,
+    "emitted": 3,
+    "compiled": 3,
+    "verified": 3,
+    "mismatches": 0,
+    "remaining_c": 152,
+    "manual": 149,
+    "safe_private_bodies": 3,
+    "unsafe_bodies": 0,
+    "api_replacements": 0,
+    "verified_program": false,
+    "workers": 2,
+    "comparisons": 287,
+    "verified_from_cache": 0,
+    "build_ms": 455,
+    "analysis_ms": 1700,
+    "translation_ms": 44,
+    "verification_ms": 544,
+    "trace_ms": 0,
+    "wall_ms": 2876,
+    "parent_peak_kib": 101224,
+    "max_child_kib": 102912
+  },
+  "decisions": {
+    "unsupported": 142,
+    "unresolved": 7,
+    "accepted_under_conditions": 3
+  },
+  "reasons": {
+    "require initialized automatic scalar": 9,
+    "unsupported C type \"const Bytef *\"": 1,
+    "depends on ineligible adler32_combine_@9fd6105bce88:133": 2,
+    "multiple alias or extent obligations": 5,
+    "matched observed returns and output state on finite input corpus": 3,
+    "unsupported C type \"const z_crc_t *\"": 1,
+    "unsupported C type \"const unsigned char *\"": 1,
+    "depends on ineligible multmodp@32aa519b0ec0:155": 2,
+    "depends on ineligible crc32_combine64@32aa519b0ec0:1021": 1,
+    "depends on ineligible x2nmodp@32aa519b0ec0:176": 1,
+    "depends on ineligible crc32_combine_gen64@32aa519b0ec0:1034": 1,
+    "unmodeled field or mutation in partial view": 104,
+    "unsupported C type \"block_state\"": 5,
+    "unsupported C type \"gzFile\"": 4,
+    "unsupported C type \"const char *\"": 3,
+    "unsupported C type \"void \"": 2,
+    "unsupported C type \"char *\"": 1,
+    "unsupported C type \"const void \"": 1,
+    "variadic ABI": 1,
+    "unsupported C type \"codetype\"": 1,
+    "unsupported C type \"ct_data \"": 1,
+    "no observable scalar result": 1,
+    "unsupported C type \"voidpf\"": 1
+  },
+  "holds": [
+    {
+      "name": "adler32_combine",
+      "file": "adler32.c",
+      "line": 158,
+      "reason": "depends on ineligible adler32_combine_@9fd6105bce88:133"
+    },
+    {
+      "name": "adler32_combine64",
+      "file": "adler32.c",
+      "line": 162,
+      "reason": "depends on ineligible adler32_combine_@9fd6105bce88:133"
+    },
+    {
+      "name": "crc32_combine64",
+      "file": "crc32.c",
+      "line": 1021,
+      "reason": "depends on ineligible multmodp@32aa519b0ec0:155"
+    },
+    {
+      "name": "crc32_combine",
+      "file": "crc32.c",
+      "line": 1029,
+      "reason": "depends on ineligible crc32_combine64@32aa519b0ec0:1021"
+    },
+    {
+      "name": "crc32_combine_gen64",
+      "file": "crc32.c",
+      "line": 1034,
+      "reason": "depends on ineligible x2nmodp@32aa519b0ec0:176"
+    },
+    {
+      "name": "crc32_combine_gen",
+      "file": "crc32.c",
+      "line": 1042,
+      "reason": "depends on ineligible crc32_combine_gen64@32aa519b0ec0:1034"
+    },
+    {
+      "name": "crc32_combine_op",
+      "file": "crc32.c",
+      "line": 1047,
+      "reason": "depends on ineligible multmodp@32aa519b0ec0:155"
+    }
+  ],
+  "evidence": [
+    {
+      "name": "compressBound",
+      "file": "compress.c",
+      "line": 72,
+      "decision": "accepted_under_conditions",
+      "representation": "typed value function",
+      "cases": 122,
+      "c": "0424c38d798c0cbeb53528253772bc6ff4a4b1adb8aefa67bf8ad03c7ce8f48f",
+      "rust": "0424c38d798c0cbeb53528253772bc6ff4a4b1adb8aefa67bf8ad03c7ce8f48f",
+      "counterexample": null
+    },
+    {
+      "name": "byte_swap",
+      "file": "crc32.c",
+      "line": 113,
+      "decision": "accepted_under_conditions",
+      "representation": "typed value function",
+      "cases": 164,
+      "c": "44d02db781849f4764f7f5eb86785afa245f4f15fb99d2f0027af8a98d9d3969",
+      "rust": "44d02db781849f4764f7f5eb86785afa245f4f15fb99d2f0027af8a98d9d3969",
+      "counterexample": null
+    },
+    {
+      "name": "gz_intmax",
+      "file": "gzlib.c",
+      "line": 570,
+      "decision": "accepted_under_conditions",
+      "representation": "typed value function",
+      "cases": 1,
+      "c": "0718160901ad0b43c831c23495a7386e7416e80955c74e204b8228b5d19dd66b",
+      "rust": "0718160901ad0b43c831c23495a7386e7416e80955c74e204b8228b5d19dd66b",
+      "counterexample": null
+    }
+  ],
+  "files_with_verified_bodies": 3,
+  "tools": "Debian clang version 19.1.7 (3+b1)"
+}

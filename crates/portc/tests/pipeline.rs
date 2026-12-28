@@ -288,3 +288,23 @@ fn contextual_observer_disagreement_is_not_an_approval() {
         .join("verified")
         .exists());
 }
+
+#[test]
+fn moving_a_project_preserves_symbols_and_observation_hashes() {
+    let left = Fixture::new("left");
+    let right = Fixture::new("right");
+    for t in [&left, &right] {
+        t.set("value.c","static unsigned inc(unsigned x){return x+1u;} unsigned next(unsigned x){return inc(x);}");
+    }
+    let a = left.verify();
+    let b = right.verify();
+    assert_ne!(a.build, b.build);
+    for (x, y) in a.decisions.iter().zip(&b.decisions) {
+        assert_eq!(x.id, y.id);
+        assert_eq!(x.source, y.source);
+        assert_eq!(
+            x.evidence.as_ref().unwrap().digest_c,
+            y.evidence.as_ref().unwrap().digest_c
+        );
+    }
+}

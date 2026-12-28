@@ -181,6 +181,7 @@ pub fn extract(
     tmp: &Path,
     key: String,
     includes: Vec<std::path::PathBuf>,
+    logical_path: &Path,
 ) -> Result<Unit> {
     let bytes = command(
         &c.args("clang", &["-Xclang", "-ast-dump=json", "-fsyntax-only"])?,
@@ -205,6 +206,7 @@ pub fn extract(
         .collect::<Vec<_>>();
     let mut unit = Unit {
         file: c.file.clone(),
+        logical_path: logical_path.to_owned(),
         key,
         includes,
         ..Unit::default()
@@ -252,7 +254,12 @@ pub fn extract(
             continue;
         };
         let local = field(n, "storageClass") == "static";
-        let id = format!("{}@{}:{}", name, &hash(file.as_bytes())[..12], row);
+        let id = format!(
+            "{}@{}:{}",
+            name,
+            &hash(logical_path.as_os_str().as_encoded_bytes())[..12],
+            row
+        );
         let mut f = Function {
             name,
             id,

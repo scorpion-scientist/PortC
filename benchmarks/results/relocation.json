@@ -1,0 +1,76 @@
+{
+  "clapack.json": {
+    "verified": 0,
+    "comparisons": 0,
+    "decisions": {
+      "unsupported": 151
+    },
+    "elapsed_s": [
+      9.866,
+      16.794
+    ]
+  },
+  "held.json": {
+    "verified": 7,
+    "comparisons": 812,
+    "decisions": {
+      "unsupported": 191,
+      "accepted_under_conditions": 7
+    },
+    "elapsed_s": [
+      2.39,
+      2.324
+    ]
+  },
+  "json-c.json": {
+    "verified": 6,
+    "comparisons": 695,
+    "decisions": {
+      "unsupported": 203,
+      "accepted_under_conditions": 6,
+      "unresolved": 1
+    },
+    "elapsed_s": [
+      2.828,
+      2.821
+    ]
+  },
+  "lz4.json": {
+    "verified": 4,
+    "comparisons": 433,
+    "decisions": {
+      "unsupported": 274,
+      "accepted_under_conditions": 4
+    },
+    "elapsed_s": [
+      2.039,
+      1.988
+    ]
+  },
+  "png.json": {
+    "verified": 5,
+    "comparisons": 549,
+    "decisions": {
+      "unsupported": 458,
+      "accepted_under_conditions": 5,
+      "unresolved": 1
+    },
+    "elapsed_s": [
+      9.235,
+      8.824
+    ]
+  },
+  "zlib.json": {
+    "verified": 3,
+    "comparisons": 287,
+    "decisions": {
+      "unsupported": 142,
+      "unresolved": 7,
+      "accepted_under_conditions": 3
+    },
+    "elapsed_s": [
+      2.7,
+      2.906
+    ]
+  }
+}

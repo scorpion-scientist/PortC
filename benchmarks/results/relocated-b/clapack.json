@@ -1,0 +1,48 @@
+{
+  "project": "clapack",
+  "selected_files": 151,
+  "application_exit": 0,
+  "seconds": 16.794,
+  "stats": {
+    "discovered": 151,
+    "parsed": 151,
+    "analyzed": 151,
+    "cache_hits": 0,
+    "functions": 151,
+    "eligible": 0,
+    "emitted": 0,
+    "compiled": 0,
+    "verified": 0,
+    "mismatches": 0,
+    "remaining_c": 151,
+    "manual": 151,
+    "safe_private_bodies": 0,
+    "unsafe_bodies": 0,
+    "api_replacements": 0,
+    "verified_program": false,
+    "workers": 2,
+    "comparisons": 0,
+    "verified_from_cache": 0,
+    "build_ms": 5077,
+    "analysis_ms": 11556,
+    "translation_ms": 0,
+    "verification_ms": 0,
+    "trace_ms": 0,
+    "wall_ms": 16707,
+    "parent_peak_kib": 95840,
+    "max_child_kib": 93824
+  },
+  "decisions": {
+    "unsupported": 151
+  },
+  "reasons": {
+    "multiple alias or extent obligations": 109,
+    "more than ten parameters": 36,
+    "missing return path": 4,
+    "require initialized automatic scalar": 2
+  },
+  "holds": [],
+  "evidence": [],
+  "files_with_verified_bodies": 0,
+  "tools": "Debian clang version 19.1.7 (3+b1)"
+}

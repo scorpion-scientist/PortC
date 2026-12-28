@@ -51,7 +51,7 @@ impl<'a> Graph<'a> {
                 let tag = if f.local {
                     format!(
                         "local_{}_{}",
-                        &hash(unit.file.as_os_str().as_encoded_bytes())[..10],
+                        &hash(unit.logical_path.as_os_str().as_encoded_bytes())[..10],
                         f.name
                     )
                 } else {
