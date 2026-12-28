@@ -1,0 +1,143 @@
+{
+  "objects": [
+    1,
+    2,
+    3
+  ],
+  "edges": [
+    {
+      "slot": [
+        1,
+        8
+      ],
+      "target": [
+        2,
+        0
+      ],
+      "start": 11,
+      "end": 34,
+      "reason": "overwritten"
+    },
+    {
+      "slot": [
+        1,
+        16
+      ],
+      "target": [
+        3,
+        0
+      ],
+      "start": 13,
+      "end": 80,
+      "reason": "source_ended"
+    },
+    {
+      "slot": [
+        2,
+        8
+      ],
+      "target": [
+        3,
+        0
+      ],
+      "start": 15,
+      "end": 38,
+      "reason": "overwritten"
+    },
+    {
+      "slot": [
+        2,
+        16
+      ],
+      "target": [
+        1,
+        0
+      ],
+      "start": 17,
+      "end": 80,
+      "reason": "source_ended"
+    },
+    {
+      "slot": [
+        3,
+        8
+      ],
+      "target": [
+        1,
+        0
+      ],
+      "start": 19,
+      "end": 80,
+      "reason": "source_ended"
+    },
+    {
+      "slot": [
+        3,
+        16
+      ],
+      "target": [
+        2,
+        0
+      ],
+      "start": 21,
+      "end": 65,
+      "reason": "overwritten"
+    },
+    {
+      "slot": [
+        1,
+        8
+      ],
+      "target": [
+        2,
+        0
+      ],
+      "start": 34,
+      "end": 61,
+      "reason": "overwritten"
+    },
+    {
+      "slot": [
+        2,
+        8
+      ],
+      "target": [
+        1,
+        0
+      ],
+      "start": 38,
+      "end": 80,
+      "reason": "source_ended"
+    },
+    {
+      "slot": [
+        1,
+        8
+      ],
+      "target": [
+        3,
+        0
+      ],
+      "start": 61,
+      "end": 80,
+      "reason": "source_ended"
+    },
+    {
+      "slot": [
+        3,
+        16
+      ],
+      "target": [
+        1,
+        0
+      ],
+      "start": 65,
+      "end": 80,
+      "reason": "source_ended"
+    }
+  ],
+  "events": 80,
+  "stdout": "27 1",
+  "functions": 9,
+  "verified": 8
+}

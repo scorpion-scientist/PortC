@@ -1,0 +1,314 @@
+{
+  "assumptions": [
+    "live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses",
+    "private API, one initialized caller-owned region, no external access during operation"
+  ],
+  "diagnosis": "matched observed returns and output state on finite input corpus",
+  "id": "touch@5a064a1c82f6:2",
+  "inferred": {
+    "component": 8,
+    "local_roles": [
+      "escape_possible",
+      "read",
+      "write"
+    ],
+    "origins": {
+      "a#0": [
+        "caller a"
+      ],
+      "b#1": [
+        "caller b"
+      ]
+    },
+    "recursive": false,
+    "transitive_roles": [
+      "escape_possible",
+      "read",
+      "write"
+    ]
+  },
+  "line": 2,
+  "questions": [
+    "establish lifetime of retained and returned aliases"
+  ],
+  "static": {
+    "callees": [],
+    "operations": [
+      {
+        "line": 3,
+        "name": "a.next \u2190 b",
+        "op": "pointer store",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 3,
+        "name": "a",
+        "op": "read",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 3,
+        "name": "b",
+        "op": "read",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 4,
+        "name": "b.parent \u2190 a",
+        "op": "pointer store",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 4,
+        "name": "b",
+        "op": "read",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 4,
+        "name": "a",
+        "op": "read",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 5,
+        "name": "a.value \u2190 x",
+        "op": "write",
+        "ty": "unsigned int"
+      },
+      {
+        "line": 5,
+        "name": "a",
+        "op": "read",
+        "ty": "struct Item *"
+      },
+      {
+        "line": 5,
+        "name": "x",
+        "op": "read",
+        "ty": "unsigned int"
+      },
+      {
+        "line": 6,
+        "name": "b.value",
+        "op": "read",
+        "ty": "unsigned int"
+      },
+      {
+        "line": 6,
+        "name": "b",
+        "op": "read",
+        "ty": "struct Item *"
+      }
+    ],
+    "region": {
+      "arguments": [
+        [
+          "a",
+          "Identity"
+        ],
+        [
+          "b",
+          "Identity"
+        ],
+        [
+          "x",
+          "Word32"
+        ]
+      ],
+      "operations": [
+        {
+          "Store": [
+            {
+              "links": [],
+              "root": 0
+            },
+            "next",
+            0,
+            {
+              "Path": {
+                "links": [],
+                "root": 1
+              }
+            }
+          ]
+        },
+        {
+          "Store": [
+            {
+              "links": [],
+              "root": 1
+            },
+            "parent",
+            0,
+            {
+              "Path": {
+                "links": [],
+                "root": 0
+              }
+            }
+          ]
+        },
+        {
+          "Store": [
+            {
+              "links": [],
+              "root": 0
+            },
+            "value",
+            0,
+            {
+              "Input": 2
+            }
+          ]
+        },
+        {
+          "Return": {
+            "Load": [
+              {
+                "links": [],
+                "root": 1
+              },
+              "value",
+              0
+            ]
+          }
+        }
+      ],
+      "returns_word": true,
+      "shape": {
+        "fields": [
+          [
+            "value",
+            "Word32"
+          ],
+          [
+            "next",
+            "Identity"
+          ],
+          [
+            "parent",
+            "Identity"
+          ]
+        ],
+        "label": "Item"
+      }
+    },
+    "unlinked": []
+  },
+  "symbol": "touch",
+  "synthesis": {
+    "alternatives": [
+      {
+        "name": "shared slice + offsets",
+        "reasons": [
+          "incompatible element schema",
+          "sequenced mutation requires write authority"
+        ]
+      },
+      {
+        "name": "exclusive slice + offsets",
+        "reasons": [
+          "incompatible element schema"
+        ]
+      },
+      {
+        "name": "shared arena + handles",
+        "reasons": [
+          "sequenced mutation requires write authority"
+        ]
+      },
+      {
+        "name": "exclusive arena + handles",
+        "reasons": []
+      },
+      {
+        "name": "separate references",
+        "reasons": [
+          "cannot require pairwise disjointness"
+        ]
+      },
+      {
+        "name": "Box",
+        "reasons": [
+          "no transfer of caller-owned storage"
+        ]
+      },
+      {
+        "name": "Rc",
+        "reasons": [
+          "no transfer of caller-owned storage"
+        ]
+      },
+      {
+        "name": "Rc<RefCell>",
+        "reasons": [
+          "new runtime failure or blocking contracts"
+        ]
+      },
+      {
+        "name": "Weak",
+        "reasons": [
+          "no reference-counted owner or expiration protocol"
+        ]
+      },
+      {
+        "name": "Arc",
+        "reasons": [
+          "no transfer of caller-owned storage"
+        ]
+      },
+      {
+        "name": "Arc<Mutex>",
+        "reasons": [
+          "new runtime failure or blocking contracts"
+        ]
+      },
+      {
+        "name": "Arc<RwLock>",
+        "reasons": [
+          "new runtime failure or blocking contracts"
+        ]
+      },
+      {
+        "name": "Pin",
+        "reasons": [
+          "address pinning alone does not encode alias identity"
+        ]
+      },
+      {
+        "name": "Vec",
+        "reasons": [
+          "no transfer of caller-owned storage"
+        ]
+      },
+      {
+        "name": "VecDeque",
+        "reasons": [
+          "no transfer of caller-owned storage"
+        ]
+      },
+      {
+        "name": "Cow",
+        "reasons": [
+          "detachment can hide writes"
+        ]
+      },
+      {
+        "name": "generational arena",
+        "reasons": [
+          "dominated: no slot recycling within the admitted region"
+        ]
+      },
+      {
+        "name": "unsafe raw access",
+        "reasons": [
+          "excluded by safe output policy"
+        ]
+      }
+    ],
+    "selected": "exclusive arena + handles",
+    "verdict": "accepted_under_conditions"
+  },
+  "unit": "writer.c"
+}

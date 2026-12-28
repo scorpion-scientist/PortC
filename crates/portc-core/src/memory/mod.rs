@@ -1,6 +1,7 @@
 //! Neutral storage operations. Only the adapter modules know source and target syntax.
 pub(crate) mod extract;
 mod summary;
+pub mod timeline;
 pub(crate) use summary::{concurrent, publish};
 pub(crate) mod observe;
 pub(crate) mod synthesis;

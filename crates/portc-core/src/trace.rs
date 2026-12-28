@@ -320,6 +320,7 @@ fn decode(bytes: &[u8], sites: &Map<u64, Vec<String>>, dest: &Path) -> Result<Va
         count <= 262144 && bytes.len() == 16 + count as usize * 40,
         "incomplete trace"
     );
+    let mut timeline = crate::memory::timeline::Timeline::default();
     let mut state = State::default();
     let s = &mut state;
     let mut out = BufWriter::new(fs::File::create(dest.join("events.jsonl"))?);
@@ -400,6 +401,7 @@ fn decode(bytes: &[u8], sites: &Map<u64, Vec<String>>, dest: &Path) -> Result<Va
                             obj.contiguous_writes += 1;
                             obj.next_byte = off + n;
                         }
+                        timeline.write(index, (i, off), n, if op == "putp" { y } else { None });
                         s.write(i, off, n, index);
                         if op == "putp" {
                             let owner = s.objects[i].kind.clone();
@@ -505,6 +507,9 @@ fn decode(bytes: &[u8], sites: &Map<u64, Vec<String>>, dest: &Path) -> Result<Va
         "missing returns or no events in selected scope"
     );
     let mut report = s.infer();
+    let relations = timeline.finish(|id| s.objects[id].released);
+    report["observed_edges"] = relations.len().into();
+    save(&dest.join("relations.json"), &relations)?;
     save(&dest.join("objects.json"), &s.objects)?;
     report["events"] = count.into();
     report["dropped"] = lost.into();

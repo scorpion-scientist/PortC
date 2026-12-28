@@ -164,6 +164,7 @@ pub(crate) fn publish(
         .map(|(i, r)| {
             json!({
                 "run":i,"objects":format!("trace/{i}/objects.json"),
+                "intervals":format!("trace/{i}/relations.json"),
                 "ordered_transitions":format!("trace/{i}/events.jsonl"),
                 "witness":r
             })

@@ -1,0 +1,26 @@
+{
+  "z3": "4.13.3",
+  "normal": {
+    "counterexample_query": "unsat"
+  },
+  "stale_read": {
+    "counterexample_query": "sat",
+    "witness": {
+      "phi0": 1,
+      "phi1": 2,
+      "phi2": 0,
+      "next0": 2,
+      "next1": 2,
+      "next2": 1,
+      "parent0": 1,
+      "parent1": 2,
+      "parent2": 0,
+      "value0": 2097152,
+      "value1": 1,
+      "value2": 0,
+      "a": 2,
+      "b": 0,
+      "x": 65536
+    }
+  }
+}
