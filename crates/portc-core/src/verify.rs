@@ -413,3 +413,63 @@ impl Batch<'_> {
         Ok(results)
     }
 }
+
+impl Batch<'_> {
+    /// Compare linked executables as processes. No harness replacement of C main.
+    pub fn program(&self) -> Result<Evidence> {
+        let dir = self.stage.join("process");
+        fs::create_dir(&dir)?;
+        let mut objects = Vec::new();
+        for (index, s) in self.specs.iter().enumerate() {
+            let out = self.tmp.join(format!("sanity{index}.o"));
+            let args = s.args(
+                "clang",
+                &[
+                    "-fsanitize=undefined",
+                    "-fsanitize-trap=undefined",
+                    "-c",
+                    "-o",
+                    &text(&out)?,
+                ],
+            )?;
+            command(&args, &s.dir, self.tmp)?;
+            objects.push(out);
+        }
+        let checked = self.tmp.join("checked-program");
+        crate::build::link(
+            self.specs, self.root, self.cfg, &objects, &checked, self.tmp,
+        )?;
+        let observe = |file: &Path| execute(file, self.tmp, &[], &[]);
+        let original = self.tmp.join("baseline");
+        let native = observe(&original)?;
+        ensure!(
+            native.same(&observe(&original)?),
+            "nondeterministic original process"
+        );
+        ensure!(
+            native.same(&observe(&checked)?),
+            "checked build disagrees with C reference"
+        );
+        let rust = observe(&self.tmp.join("program"))?;
+        let store = |name: &str, obs: &Observation| -> Result<String> {
+            let data = serde_json::to_vec(
+                &serde_json::json!({"status":obs.status,"files":obs.files,"stdout":obs.stdout,"stderr":obs.stderr}),
+            )?;
+            fs::write(dir.join(name), &data)?;
+            Ok(hash(&data))
+        };
+        Ok(Evidence {
+            cases: 1,
+            digest_c: store("native.json", &native)?,
+            digest_rust: store("rust.json", &rust)?,
+            first_difference: (!native.same(&rust)).then(|| {
+                format!(
+                    "exit {} vs {}, compare process/native.json with process/rust.json",
+                    native.status, rust.status
+                )
+            }),
+            test: "process".into(),
+            reused: false,
+        })
+    }
+}

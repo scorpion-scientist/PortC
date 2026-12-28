@@ -149,6 +149,7 @@ pub fn check_fresh(report: &mut Report) -> bool {
             }
         }
         report.stats.verified = 0;
+        report.stats.verified_program = false;
         report.stats.manual = report.stats.functions;
         report.traces.clear();
         report.invalidated.sort();

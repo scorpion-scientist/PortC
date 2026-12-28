@@ -73,6 +73,18 @@ impl<'a> Graph<'a> {
                 missing.push("duplicate definition".into())
             }
             for name in &f.calls {
+                if f.name == "main"
+                    && name == "puts"
+                    && !index.contains_key(&(Some(u), name))
+                    && !index.contains_key(&(None, name))
+                {
+                    continue;
+                }
+                if name == "main" {
+                    missing.push("call to entry point".into());
+                    continue;
+                }
+
                 if f.lowering
                     .as_ref()
                     .is_some_and(|l| l.owned_length.is_some())
@@ -155,6 +167,16 @@ impl<'a> Graph<'a> {
                         g.entries[i].reason = format!("depends on ineligible {}", g.entries[j].id);
                         break;
                     }
+                    if g.funcs[j]
+                        .1
+                        .lowering
+                        .as_ref()
+                        .is_some_and(|l| l.owned_length.is_some())
+                    {
+                        g.entries[i].decision = Decision::Unresolved;
+                        g.entries[i].reason = "missing caller proof for bounded allocation".into();
+                        break;
+                    }
                     let assumptions = g.entries[j].obligations.clone();
                     g.entries[i].obligations.extend(assumptions);
                 }
@@ -162,7 +184,9 @@ impl<'a> Graph<'a> {
                 g.entries[i].obligations.dedup();
                 if g.entries[i].decision == Decision::PendingVerification {
                     let l = g.funcs[i].1.lowering.as_ref().unwrap();
-                    let repr = if l.owned_length.is_some() {
+                    let repr = if g.funcs[i].1.name == "main" {
+                        "standalone, no-input Rust entry point"
+                    } else if l.owned_length.is_some() {
                         "owned Vec with fallible reservation and consuming fold"
                     } else if l
                         .params

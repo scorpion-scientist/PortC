@@ -68,6 +68,12 @@ pub fn package(g: &Graph<'_>, dest: &Path, tmp: &Path, verified: bool) -> Result
     let lib = src.join("lib.rs");
     fs::write(dest.join("Cargo.toml"),"[workspace]\n[package]\nname=\"reconstructed\"\nversion=\"0.1.0\"\nedition=\"2021\"\npublish=false\n")?;
     fs::write(&lib, crate_source(g, verified))?;
+    if g.order.iter().any(|&i| {
+        g.funcs[i].1.name == "main"
+            && (!verified || g.entries[i].decision == Decision::AcceptedUnderConditions)
+    }) {
+        fs::write(src.join("main.rs"),"#![forbid(unsafe_code)]\nfn main() -> std::process::ExitCode {\n    std::process::ExitCode::from(reconstructed::api_main() as u8)\n}\n")?;
+    }
     command(
         &[
             "rustfmt".into(),
@@ -95,5 +101,24 @@ pub fn compile(dest: &Path, tmp: &Path) -> Result<()> {
         tmp,
         tmp,
     )?;
+    let main = dest.join("src/main.rs");
+    if main.is_file() {
+        command(
+            &[
+                "rustc".into(),
+                "--edition=2021".into(),
+                text(&main)?,
+                "--extern".into(),
+                format!(
+                    "reconstructed={}",
+                    text(&tmp.join("libreconstructed.rlib"))?
+                ),
+                "-o".into(),
+                text(&tmp.join("program"))?,
+            ],
+            tmp,
+            tmp,
+        )?;
+    }
     Ok(())
 }

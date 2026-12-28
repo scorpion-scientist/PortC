@@ -2,7 +2,7 @@ use anyhow::{bail, ensure, Context, Result};
 use portc_core::{model::Report, Mode, Request};
 use std::{env, path::PathBuf};
 
-const HELP: &str = "PortC · deterministic private C to Rust reconstruction
+const HELP: &str = "PortC · deterministic C to Rust reconstruction
   portc analyze|build|trace|translate|verify|migrate INPUT --output STORE [--workers N]
   portc status|report|rollback STORE
   portc explain STORE FUNCTION
@@ -24,7 +24,16 @@ fn show(r: &Report, out: &std::path::Path, json: bool) -> Result<()> {
         println!("STALE INPUTS · historical revision only, rerun verification");
     }
     let s = &r.stats;
-    println!("{}  revision {}\n  {} units ({} cached) · {} functions · {} eligible\n  {} emitted · {} compiled · {} verified private bodies · {} mismatches\n  {} comparisons · {} ms · {} original C bodies retained",r.mode,r.revision,s.analyzed,s.cache_hits,s.functions,s.eligible,s.emitted,s.compiled,s.verified,s.mismatches,s.comparisons,s.wall_ms,s.remaining_c);
+    println!("{}  revision {}\n  {} units ({} cached) · {} functions · {} eligible\n  {} emitted · {} compiled · {} verified Rust bodies · {} mismatches\n  {} comparisons · {} ms · {} original C bodies retained",r.mode,r.revision,s.analyzed,s.cache_hits,s.functions,s.eligible,s.emitted,s.compiled,s.verified,s.mismatches,s.comparisons,s.wall_ms,s.remaining_c);
+    if s.verified_program {
+        println!("  standalone process matched · verified/src/main.rs");
+    }
+    for (i, t) in r.traces.iter().enumerate() {
+        println!(
+            "  workload {i} · {} events · {} heap epochs · {} remaining · {} dropped",
+            t["events"], t["heap_epochs"], t["live_heaps"], t["dropped"]
+        );
+    }
     for e in r.decisions.iter().take(12) {
         println!(
             "  {:24} {:?}  {}",

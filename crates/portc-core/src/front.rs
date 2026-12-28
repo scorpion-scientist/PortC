@@ -254,6 +254,7 @@ pub fn extract(
             ..Function::default()
         };
         summarize(&mut f, body, &lines);
+        f.pointer_origins = crate::points::origins(n);
         match lower::function(n, body, &types) {
             Ok(l) => f.lowering = Some(l),
             Err(e) => f.issue = e.to_string(),

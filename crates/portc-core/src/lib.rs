@@ -5,6 +5,7 @@ mod front;
 mod graph;
 mod lower;
 pub mod model;
+mod points;
 mod process;
 mod store;
 mod trace;
@@ -272,7 +273,9 @@ pub fn run(req: &Request) -> Result<Report> {
             };
             let mut groups = BTreeMap::<usize, Vec<usize>>::new();
             for &i in &g.order {
-                groups.entry(g.funcs[i].0).or_default().push(i);
+                if g.funcs[i].1.name != "main" {
+                    groups.entry(g.funcs[i].0).or_default().push(i);
+                }
             }
             let groups: Vec<_> = groups.into_iter().collect();
             let checked = parallel(groups.len(), req.workers.min(4), |k| {
@@ -307,11 +310,34 @@ pub fn run(req: &Request) -> Result<Report> {
                     }
                 }
             }
+            if let Some(&i) = g.order.iter().find(|&&i| g.funcs[i].1.name == "main") {
+                let e = &mut g.entries[i];
+                match batch.program() {
+                    Err(err) => {
+                        e.decision = Decision::Unresolved;
+                        e.reason = format!("program check failed: {err:#}");
+                    }
+                    Ok(evidence) => {
+                        stats.comparisons += 1;
+                        if evidence.first_difference.is_some() {
+                            e.decision = Decision::Rejected;
+                            e.reason = "program behavior differed".into();
+                            stats.mismatches += 1;
+                        } else {
+                            e.decision = Decision::AcceptedUnderConditions;
+                            e.reason = "matched standalone process on empty input".into();
+                            e.established.push("C replay, checked build and Rust agreed on exit, streams and working files".into());
+                        }
+                        e.evidence = Some(evidence);
+                    }
+                }
+            }
             g.propagate();
             for i in 0..g.entries.len() {
                 let e = &mut g.entries[i];
                 if e.decision == Decision::AcceptedUnderConditions {
                     stats.verified += 1;
+                    stats.verified_program |= e.name == "main";
                     stats.verified_from_cache +=
                         usize::from(e.evidence.as_ref().is_some_and(|v| v.reused));
                     e.source = Some(format!("verified/src/lib.rs#{}", g.tags[i]));
@@ -340,8 +366,16 @@ pub fn run(req: &Request) -> Result<Report> {
     stats.parent_peak_kib = peak(libc::RUSAGE_SELF);
     stats.max_child_kib = peak(libc::RUSAGE_CHILDREN);
     stats.wall_ms = start.elapsed().as_millis();
-    let mut report=Report{schema:SCHEMA,revision:rev,build,input:req.input.canonicalize()?,stale:false,mode:format!("{:?}",req.mode),root,config:cfg,commands:specs,toolchain:tools,stats,decisions:g.entries,files,previous,invalidated,traces,
- conditions:vec!["Private Rust equivalents only. Original files, public ABI and callers remain C.".into(),"Linux x86-64 LP64, single thread, no external observation beyond declared state. Finite checks do not prove equivalence.".into()]};
+    let mut report = Report {
+      schema: SCHEMA,
+      revision: rev,
+      build,
+      input: req.input.canonicalize()?,
+      stale:false,
+      mode: format!("{:?}",req.mode),
+      root,config:cfg,commands:specs,toolchain:tools,stats,
+      decisions:g.entries,files,previous,invalidated,traces,
+ conditions:vec!["Generated Rust uses a separate API. Original files and C ABI remain unchanged.".into(),"Linux x86-64 LP64, single thread, no external observation beyond declared state. Finite checks do not prove equivalence.".into()]};
     ensure!(check_fresh(&mut report), "inputs changed during run");
     store.commit(d, &report)?;
     Ok(report)

@@ -32,8 +32,61 @@ struct Object {
     comparisons: usize,
     contiguous_writes: usize,
     obligations: Vec<String>,
+    ownership: Vec<Plan>,
     #[serde(skip)]
     next_byte: u64,
+}
+#[derive(Debug, Serialize)]
+struct Plan {
+    policy: &'static str,
+    result: &'static str,
+    basis: &'static str,
+}
+impl Object {
+    // Necessary constraints over the observed event sequence, never a proof
+    // that all other executions satisfy this resource policy.
+    fn policies(&self) -> Vec<Plan> {
+        let other_release = self.releaser != self.creator;
+        let returned = self.returns.contains(&self.creator);
+        let check = |policy, conflict, basis| Plan {
+            policy,
+            basis,
+            result: if self.released.is_none() || self.releaser == "resize" {
+                "open"
+            } else if conflict {
+                "excluded"
+            } else {
+                "consistent_on_trace"
+            },
+        };
+        vec![
+            check(
+                "creator_only",
+                other_release || returned,
+                "scope bound to creator, no return, creator must free",
+            ),
+            check(
+                "return_transfer",
+                !returned || !other_release,
+                "creator returns a handle, another function releases it",
+            ),
+            check(
+                "borrow_only",
+                other_release || returned || !self.retained.is_empty(),
+                "scoped borrows only, no retained stores or creator return",
+            ),
+            check(
+                "delegated_release",
+                !other_release,
+                "a different function may release on the owner's behalf",
+            ),
+            Plan {
+                policy: "arena_handle",
+                result: "open",
+                basis: "need generation, disposal, capacity and allocation failure contracts",
+            },
+        ]
+    }
 }
 #[derive(Default)]
 struct State {
@@ -194,6 +247,7 @@ impl State {
             if o.kind != "heap" {
                 continue;
             }
+            o.ownership = o.policies();
             if o.released.is_none() {
                 o.obligations
                     .push("no observed release; investigate escape or leak".into())
@@ -226,7 +280,7 @@ impl State {
             next.push("mutate through one parent, read through the other")
         }
         if self.cycle {
-            next.push("delete and reuse a node, then traverse the stale edge")
+            next.push("delete and reuse a node, then check stale handle rejection without dereferencing it")
         }
         json!({"observed_objects":self.objects.len(),"heap_epochs":self.arrivals.len(),"live_heaps":leaked,"unknown_release":self.unknown_releases,"unmapped_accesses":self.unmapped,"resize_success":self.growth,"resize_denied":self.denials,"heap_comparisons":self.identity,"heap_links_seen":self.linked.len(),"cycle_seen":self.cycle,"multiple_parents_seen":self.shared,"static_retention":self.static_retention,"exact_key_links":self.read_after_write,"candidates":options,"next_probes":next,"approval":false})
     }
@@ -531,6 +585,27 @@ impl TraceRequest<'_> {
         obj.push(rt);
         let target = tmp.join("observed");
         build::link(specs, root, cfg, &obj, &target, tmp)?;
+        let mut fail_cfg = cfg.clone();
+        let fault_target = tmp.join("fault-traced");
+        let fault_reference = tmp.join("fault-baseline");
+        if !cfg.deny_allocations.is_empty() {
+            ensure!(
+                cfg.deny_allocations.iter().all(|n| *n > 0)
+                    && !cfg.link.iter().any(|s| s.contains("--wrap=")),
+                "positive fault ordinals without existing link wrappers required"
+            );
+            let faults = native.join("faults.o").canonicalize()?;
+            let mut original: Vec<_> = (0..specs.len())
+                .map(|k| tmp.join(format!("unit{k}.o")))
+                .collect();
+            original.push(faults.clone());
+            obj.push(faults);
+            for sym in ["malloc", "calloc", "realloc"] {
+                fail_cfg.link.push(format!("-Wl,--wrap={sym}"));
+            }
+            build::link(specs, root, &fail_cfg, &original, &fault_reference, tmp)?;
+            build::link(specs, root, &fail_cfg, &obj, &fault_target, tmp)?;
+        }
         let mut runs = cfg.workloads.clone();
         if runs.is_empty() {
             runs.push(String::new());
@@ -543,15 +618,51 @@ impl TraceRequest<'_> {
                 }
             }
         }
-        ensure!(runs.len() <= 64, "at most 64 workloads per trace");
+        ensure!(
+            runs.len().saturating_mul(cfg.deny_allocations.len() + 1) <= 64,
+            "at most 64 workloads per trace"
+        );
         let mut reports = vec![];
-        for (i, stdin) in runs.iter().enumerate() {
+        let workloads = runs.iter().flat_map(|stdin| {
+            std::iter::once(0)
+                .chain(cfg.deny_allocations.iter().copied())
+                .map(move |ordinal| (stdin, ordinal))
+        });
+        for (i, (stdin, ordinal)) in workloads.enumerate() {
             let d = trace.join(i.to_string());
             fs::create_dir(&d)?;
             let stream = tmp.join(format!("{i}.trace"));
             let data = stdin.as_bytes();
-            let a = execute(reference, tmp, data, &[])?;
-            let b = execute(&target, tmp, data, &[("PORTC_STREAM", text(&stream)?)])?;
+            let (before, after) = if ordinal == 0 {
+                (reference, target.as_path())
+            } else {
+                (fault_reference.as_path(), fault_target.as_path())
+            };
+            let hit = tmp.join(format!("hit-{i}"));
+            let mut env = vec![];
+            if ordinal > 0 {
+                env.push(("PORTC_FAIL_AT", ordinal.to_string()));
+                env.push(("PORTC_FAIL_RESULT", text(&hit)?));
+            }
+            let a = execute(before, tmp, data, &env)?;
+            let replay = execute(before, tmp, data, &env)?;
+            ensure!(a.same(&replay), "unstable reference at run {i}");
+            let fault = if ordinal > 0 {
+                let v = fs::read_to_string(&hit)?;
+                ensure!(v.starts_with("1 "), "allocation {ordinal} not reached");
+                fs::write(&hit, b"")?;
+                Some(v)
+            } else {
+                None
+            };
+            env.push(("PORTC_STREAM", text(&stream)?));
+            let b = execute(after, tmp, data, &env)?;
+            if let Some(v) = fault {
+                ensure!(
+                    fs::read_to_string(&hit)? == v,
+                    "instrumentation changed allocation count"
+                );
+            }
             ensure!(
                 a.same(&b),
                 "instrumentation changed status, stdout, stderr or working files on run {i}"
@@ -564,6 +675,8 @@ impl TraceRequest<'_> {
             report["status"] = a.status.into();
             report["files"] = serde_json::to_value(&a.files)?;
             report["neutral"] = true.into();
+            report["denied_ordinal"] = (ordinal > 0).then_some(ordinal).into();
+            report["reference_replayed"] = true.into();
             report["thin"] = cfg.thin.into();
             report["native_us"] = (a.micros as u64).into();
             report["traced_us"] = (b.micros as u64).into();

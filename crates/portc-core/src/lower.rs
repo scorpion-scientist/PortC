@@ -107,6 +107,8 @@ pub fn local(s: &str) -> String {
     format!("v_{s}")
 }
 struct Lower<'a> {
+    entry: bool,
+    assigned: BTreeSet<String>,
     t: &'a Types,
     vars: BTreeMap<String, String>,
     literals: BTreeSet<u64>,
@@ -362,6 +364,9 @@ impl Lower<'_> {
                     format!("return {};", self.expr(a)?)
                 }
             }
+            "ForStmt" => self.counted(n)?,
+            "BreakStmt" => "break;".into(),
+            "ContinueStmt" => "continue;".into(),
             "IfStmt" => {
                 let cond = self.condition(a)?;
                 let then = self.stmt(b)?;
@@ -388,7 +393,12 @@ impl Lower<'_> {
                     let var = local(name);
                     ensure!(!self.vars.values().any(|x| x == &var), "shadowed local");
                     self.vars.insert(field(v, "id").into(), var.clone());
-                    s.push_str(&format!("let mut {var}: {t} = {expr};\n"))
+                    let mutable = if self.assigned.contains(field(v, "id")) {
+                        "mut "
+                    } else {
+                        ""
+                    };
+                    s.push_str(&format!("let {mutable}{var}: {t} = {expr};\n"))
                 }
                 s
             }
@@ -410,6 +420,22 @@ impl Lower<'_> {
                 let l = self.place(a)?;
                 let v = self.binary(&op(n)[..1], l.clone(), "1".into(), t)?;
                 format!("{l} = {v};")
+            }
+            "CallExpr" if self.entry && refer(a) == "puts" && kids(n).len() == 2 => {
+                let v = strip(b);
+                ensure!(
+                    kind(v) == "StringLiteral"
+                        && kind(&strip(a)["referencedDecl"]) == "FunctionDecl",
+                    "only literal puts in entry point"
+                );
+                let text = serde_json::from_str::<String>(field(v, "value"))
+                    .context("non-portable output escape")?;
+                ensure!(
+                    text.is_ascii() && !text.contains('\0'),
+                    "unsupported output bytes"
+                );
+                let quoted = format!("{text:?}").replace('@', "\\x40");
+                format!("println!(\"{{}}\",{quoted});")
             }
             "NullStmt" => String::new(),
             _ => bail!("unsupported statement {} {}", kind(n), op(n)),
@@ -436,6 +462,53 @@ fn ref_id(x: &N) -> &str {
     field(&strip(x)["referencedDecl"], "id")
 }
 impl Lower<'_> {
+    fn counted(&mut self, n: &N) -> Result<String> {
+        let [init, _, test, step, body] = kids(n) else {
+            bail!("incomplete loop")
+        };
+        let i = &init["inner"][0];
+        let id = field(i, "id");
+        ensure!(
+            kind(init) == "DeclStmt"
+                && kids(init).len() == 1
+                && kind(i) == "VarDecl"
+                && ty(i) == "unsigned int"
+                && kids(i).len() == 1
+                && field(i, "storageClass").is_empty()
+                && op(test) == "<"
+                && ref_id(&test["inner"][0]) == id
+                && op(step) == "++"
+                && ref_id(&step["inner"][0]) == id,
+            "require simple unsigned counter"
+        );
+        let begin = strip(&i["inner"][0]);
+        let limit = strip(&test["inner"][1]);
+        ensure!(
+            kind(begin) == "IntegerLiteral"
+                && field(begin, "value") == "0"
+                && kind(limit) == "IntegerLiteral",
+            "require literal loop bounds"
+        );
+        let end = field(limit, "value").parse::<u32>()?;
+        ensure!(end <= 4096, "loop budget exceeded");
+        let mut modified = false;
+        walk(body, &mut |x| {
+            if (kind(x) == "CompoundAssignOperator" || matches!(op(x), "=" | "++" | "--" | "&"))
+                && ref_id(&x["inner"][0]) == id
+            {
+                modified = true;
+            }
+        });
+        ensure!(!modified, "loop index changed or exposed");
+        let name = field(i, "name");
+        ident(name)?;
+        let var = local(name);
+        ensure!(!self.vars.values().any(|x| x == &var), "shadowed index");
+        self.vars.insert(id.to_string(), var.clone());
+        let block = self.stmt(body)?;
+        self.vars.remove(id);
+        Ok(format!("for {var} in 0u32..{end} {{ {block} }}"))
+    }
     fn copy_loop(&mut self, body: &N) -> Result<Option<String>> {
         let s = singleton(body);
         if kind(s) != "ForStmt" {
@@ -516,7 +589,7 @@ impl Lower<'_> {
 pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
     let name = field(f, "name");
     ident(name)?;
-    ensure!(name != "main", "program entry point retained in C");
+    let entry = name == "main";
     ensure!(
         f["variadic"] != true && !ty(f).contains("..."),
         "variadic ABI"
@@ -529,7 +602,15 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
     let void = sig == "void";
     let result = if void { "()" } else { t.num(sig)? };
     ensure!(void || returns(body), "missing return path");
+    let mut assigned = BTreeSet::new();
+    walk(body, &mut |n| {
+        if kind(n) == "CompoundAssignOperator" || matches!(op(n), "=" | "++" | "--") {
+            assigned.insert(ref_id(&n["inner"][0]).to_string());
+        }
+    });
     let mut cx = Lower {
+        assigned,
+        entry,
         t,
         vars: BTreeMap::new(),
         literals: BTreeSet::new(),
@@ -558,7 +639,7 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
                     },
                 )
             } else {
-                (t.num(canonical)?, Kind::Cell { mutable })
+                (t.num(inner)?, Kind::Cell { mutable })
             }
         } else {
             (t.num(c)?, Kind::Value)
@@ -571,6 +652,13 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
             kind: k,
         });
     }
+    if entry {
+        ensure!(
+            cx.params.is_empty() && result == "i32",
+            "only an int entry point without arguments is supported"
+        );
+        cx.req.insert("standalone process, no inputs, literal output to working stdout, no startup or shutdown effects".into());
+    }
     ensure!(cx.params.len() <= 10, "more than ten parameters");
     let mut owned_length = None;
     let owned = if ptrs == 0 && result == "u32" {
@@ -581,7 +669,11 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
     let lowered = if let Some((code, len)) = owned {
         owned_length = Some(len);
         code
-    } else if let Some(code) = cx.copy_loop(body)? {
+    } else if let Some(code) = if ptrs == 2 && void {
+        cx.copy_loop(body)?
+    } else {
+        None
+    } {
         code
     } else {
         ensure!(ptrs <= 1, "multiple alias or extent obligations");

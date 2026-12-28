@@ -1,0 +1,4 @@
+{
+  "sources": ["client.c", "queue.c"],
+  "deny_allocations": [1, 2, 3]
+}
