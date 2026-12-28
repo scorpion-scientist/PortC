@@ -1,0 +1,23 @@
+name: PortC checks
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  linux:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install matching compilers and LLVM headers
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc g++ clang-19 llvm-19-dev
+          echo /usr/lib/llvm-19/bin >> "$GITHUB_PATH"
+          rustup toolchain install stable --profile minimal --component rustfmt,clippy
+          rustup default stable
+      - name: Check compiler, replay and negative controls
+        run: bash scripts/check.sh
+      - name: Compare incremental verification with clean reconstruction
+        run: python3 benchmarks/scale.py target/debug/portc 8 "$RUNNER_TEMP/incremental.json" --incremental
