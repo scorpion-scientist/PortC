@@ -1,0 +1,504 @@
+{
+  "memory/cases/regions": {
+    "wall": 0.9349,
+    "stats": {
+      "discovered": 2,
+      "parsed": 2,
+      "analyzed": 2,
+      "cache_hits": 0,
+      "functions": 8,
+      "eligible": 8,
+      "emitted": 8,
+      "compiled": 8,
+      "verified": 8,
+      "mismatches": 0,
+      "remaining_c": 8,
+      "manual": 0,
+      "safe_private_bodies": 8,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 33534,
+      "verified_from_cache": 0,
+      "build_ms": 99,
+      "analysis_ms": 135,
+      "translation_ms": 51,
+      "verification_ms": 522,
+      "trace_ms": 0,
+      "wall_ms": 916,
+      "parent_peak_kib": 9984,
+      "max_child_kib": 109876
+    },
+    "cases": [
+      [
+        "relink",
+        "accepted_under_conditions",
+        "exclusive arena + handles",
+        6561
+      ],
+      [
+        "observe",
+        "accepted_under_conditions",
+        "exclusive arena + handles",
+        6561
+      ],
+      [
+        "pass",
+        "accepted_under_conditions",
+        "exclusive slice + offsets",
+        243
+      ],
+      [
+        "windows",
+        "accepted_under_conditions",
+        "exclusive slice + offsets",
+        243
+      ],
+      [
+        "ring",
+        "accepted_under_conditions",
+        "exclusive arena + handles",
+        6561
+      ],
+      [
+        "identify",
+        "accepted_under_conditions",
+        "shared arena + handles",
+        6561
+      ],
+      [
+        "touch",
+        "accepted_under_conditions",
+        "exclusive arena + handles",
+        6561
+      ],
+      [
+        "update",
+        "accepted_under_conditions",
+        "exclusive slice + offsets",
+        243
+      ]
+    ],
+    "events": [],
+    "memory_bytes": 51403
+  },
+  "memory/cases/holds": {
+    "wall": 0.2062,
+    "stats": {
+      "discovered": 1,
+      "parsed": 1,
+      "analyzed": 1,
+      "cache_hits": 0,
+      "functions": 9,
+      "eligible": 0,
+      "emitted": 0,
+      "compiled": 0,
+      "verified": 0,
+      "mismatches": 0,
+      "remaining_c": 9,
+      "manual": 9,
+      "safe_private_bodies": 0,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 0,
+      "verified_from_cache": 0,
+      "build_ms": 42,
+      "analysis_ms": 80,
+      "translation_ms": 0,
+      "verification_ms": 0,
+      "trace_ms": 0,
+      "wall_ms": 199,
+      "parent_peak_kib": 10112,
+      "max_child_kib": 66600
+    },
+    "cases": [
+      [
+        "publish",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "callback",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "synchronized_write",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "send_to_thread",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "count",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "maybe_drop",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "choose",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "acquire",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "recursive",
+        "unsupported",
+        null,
+        null
+      ]
+    ],
+    "events": [],
+    "memory_bytes": 17433
+  },
+  "examples/records": {
+    "wall": 0.659,
+    "stats": {
+      "discovered": 2,
+      "parsed": 2,
+      "analyzed": 2,
+      "cache_hits": 0,
+      "functions": 10,
+      "eligible": 9,
+      "emitted": 9,
+      "compiled": 9,
+      "verified": 9,
+      "mismatches": 0,
+      "remaining_c": 10,
+      "manual": 1,
+      "safe_private_bodies": 9,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 1068,
+      "verified_from_cache": 0,
+      "build_ms": 45,
+      "analysis_ms": 63,
+      "translation_ms": 49,
+      "verification_ms": 406,
+      "trace_ms": 0,
+      "wall_ms": 644,
+      "parent_peak_kib": 10112,
+      "max_child_kib": 110040
+    },
+    "cases": [
+      [
+        "scale",
+        "accepted_under_conditions",
+        "typed value function",
+        122
+      ],
+      [
+        "narrow",
+        "accepted_under_conditions",
+        "typed value function",
+        122
+      ],
+      [
+        "masked",
+        "accepted_under_conditions",
+        "typed value function",
+        122
+      ],
+      [
+        "adjusted",
+        "accepted_under_conditions",
+        "typed value function",
+        116
+      ],
+      [
+        "clamp_reading",
+        "accepted_under_conditions",
+        "initialized record view",
+        116
+      ],
+      [
+        "flagged",
+        "accepted_under_conditions",
+        "initialized record view",
+        122
+      ],
+      [
+        "place",
+        "accepted_under_conditions",
+        "scoped scalar borrow",
+        116
+      ],
+      [
+        "snapshot",
+        "accepted_under_conditions",
+        "bounded disjoint slices",
+        116
+      ],
+      [
+        "rounded",
+        "accepted_under_conditions",
+        "typed value function",
+        116
+      ],
+      [
+        "invoke",
+        "unsupported",
+        null,
+        null
+      ]
+    ],
+    "events": [],
+    "memory_bytes": 17303
+  },
+  "examples/buffer": {
+    "wall": 0.5814,
+    "stats": {
+      "discovered": 1,
+      "parsed": 1,
+      "analyzed": 1,
+      "cache_hits": 0,
+      "functions": 1,
+      "eligible": 1,
+      "emitted": 1,
+      "compiled": 1,
+      "verified": 1,
+      "mismatches": 0,
+      "remaining_c": 1,
+      "manual": 0,
+      "safe_private_bodies": 1,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 122,
+      "verified_from_cache": 0,
+      "build_ms": 40,
+      "analysis_ms": 66,
+      "translation_ms": 51,
+      "verification_ms": 286,
+      "trace_ms": 0,
+      "wall_ms": 535,
+      "parent_peak_kib": 10112,
+      "max_child_kib": 109164
+    },
+    "cases": [
+      [
+        "digest",
+        "accepted_under_conditions",
+        "owned Vec with fallible reservation and consuming fold",
+        122
+      ]
+    ],
+    "events": [],
+    "memory_bytes": 6340
+  },
+  "examples/graph": {
+    "wall": 0.4705,
+    "stats": {
+      "discovered": 1,
+      "parsed": 1,
+      "analyzed": 1,
+      "cache_hits": 0,
+      "functions": 2,
+      "eligible": 0,
+      "emitted": 0,
+      "compiled": 0,
+      "verified": 0,
+      "mismatches": 0,
+      "remaining_c": 2,
+      "manual": 2,
+      "safe_private_bodies": 0,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 0,
+      "verified_from_cache": 0,
+      "build_ms": 77,
+      "analysis_ms": 88,
+      "translation_ms": 0,
+      "verification_ms": 0,
+      "trace_ms": 160,
+      "wall_ms": 449,
+      "parent_peak_kib": 10112,
+      "max_child_kib": 65844
+    },
+    "cases": [
+      [
+        "explore",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "main",
+        "unsupported",
+        null,
+        null
+      ]
+    ],
+    "events": [
+      1953
+    ],
+    "memory_bytes": 20172
+  },
+  "examples/lifetime": {
+    "wall": 0.4547,
+    "stats": {
+      "discovered": 2,
+      "parsed": 2,
+      "analyzed": 2,
+      "cache_hits": 0,
+      "functions": 4,
+      "eligible": 0,
+      "emitted": 0,
+      "compiled": 0,
+      "verified": 0,
+      "mismatches": 0,
+      "remaining_c": 4,
+      "manual": 4,
+      "safe_private_bodies": 0,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 0,
+      "verified_from_cache": 0,
+      "build_ms": 75,
+      "analysis_ms": 73,
+      "translation_ms": 0,
+      "verification_ms": 0,
+      "trace_ms": 218,
+      "wall_ms": 445,
+      "parent_peak_kib": 10112,
+      "max_child_kib": 64960
+    },
+    "cases": [
+      [
+        "remember",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "main",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "__wrap_realloc",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "expand",
+        "unsupported",
+        null,
+        null
+      ]
+    ],
+    "events": [
+      75,
+      73
+    ],
+    "memory_bytes": 18332
+  },
+  "examples/queue": {
+    "wall": 0.6104,
+    "stats": {
+      "discovered": 2,
+      "parsed": 2,
+      "analyzed": 2,
+      "cache_hits": 0,
+      "functions": 6,
+      "eligible": 1,
+      "emitted": 0,
+      "compiled": 0,
+      "verified": 0,
+      "mismatches": 0,
+      "remaining_c": 6,
+      "manual": 6,
+      "safe_private_bodies": 0,
+      "unsafe_bodies": 0,
+      "api_replacements": 0,
+      "verified_program": false,
+      "workers": 2,
+      "comparisons": 0,
+      "verified_from_cache": 0,
+      "build_ms": 90,
+      "analysis_ms": 83,
+      "translation_ms": 0,
+      "verification_ms": 0,
+      "trace_ms": 343,
+      "wall_ms": 592,
+      "parent_peak_kib": 10112,
+      "max_child_kib": 65416
+    },
+    "cases": [
+      [
+        "next_value",
+        "pending_verification",
+        "typed value function",
+        null
+      ],
+      [
+        "main",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "make",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "append",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "remove_first",
+        "unsupported",
+        null,
+        null
+      ],
+      [
+        "drain",
+        "unsupported",
+        null,
+        null
+      ]
+    ],
+    "events": [
+      373,
+      48,
+      143,
+      237
+    ],
+    "memory_bytes": 25519
+  }
+}

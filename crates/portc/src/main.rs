@@ -4,7 +4,7 @@ use std::{env, path::PathBuf};
 
 const HELP: &str = "PortC · deterministic C to Rust reconstruction
   portc analyze|build|trace|translate|verify|migrate INPUT --output STORE [--workers N]
-  portc status|report|rollback STORE
+  portc status|report|memory|rollback STORE
   portc explain STORE FUNCTION
 Options
   --verify       run behavioral checks with migrate
@@ -59,9 +59,15 @@ fn main() -> Result<()> {
     let input = PathBuf::from(args.next().context(HELP)?);
     if matches!(
         action.as_str(),
-        "status" | "report" | "rollback" | "explain"
+        "status" | "report" | "memory" | "rollback" | "explain"
     ) {
         let r = portc_core::status(&input, action == "rollback")?;
+        if action == "memory" {
+            ensure!(!r.stale, "stale memory evidence, reanalyze inputs");
+            let path = input.join("runs").join(r.revision).join("memory.json");
+            println!("{}", std::fs::read_to_string(path)?);
+            return Ok(());
+        }
         if action == "explain" {
             let name = args.next().context("provide a function")?;
             let matches: Vec<_> = r

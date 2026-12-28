@@ -469,6 +469,15 @@ fn decode(bytes: &[u8], sites: &Map<u64, Vec<String>>, dest: &Path) -> Result<Va
         if y.is_some() {
             j["y"] = label(y).into()
         }
+        if matches!(op, "putp" | "getp") {
+            j["referent"] = if b == 0 {
+                "null".into()
+            } else if y.is_some() {
+                label(y).into()
+            } else {
+                "unmapped".into()
+            };
+        }
         if let Some(v) = value {
             j["value"] = v.into()
         }

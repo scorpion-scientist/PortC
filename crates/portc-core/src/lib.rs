@@ -232,6 +232,10 @@ pub fn run(req: &Request) -> Result<Report> {
         stats.build_ms = t.elapsed().as_millis();
         if matches!(req.mode, Mode::Trace | Mode::TraceVerify) {
             ensure!(has_main, "trace requires main");
+            ensure!(
+                !memory::concurrent(&g),
+                "thread creation requires a thread-safe recorder"
+            );
             let t = Instant::now();
             traces = trace::TraceRequest {
                 specs: &specs,
@@ -354,6 +358,7 @@ pub fn run(req: &Request) -> Result<Report> {
             stats.verification_ms = t.elapsed().as_millis();
         }
     }
+    memory::publish(d, &g, &units, &traces)?;
     stats.manual = stats.functions - stats.verified;
     let invalidated = old
         .as_ref()
