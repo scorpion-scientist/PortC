@@ -122,7 +122,9 @@ fn boundary(g: &Graph<'_>, i: usize) -> (String, String, usize) {
                 ra.push(format!("&{}{var}", if *mutable { "mut " } else { "" }));
                 observe(&p.rust, &var, &mut co, &mut ro);
             }
-            Kind::View { fields, mutable } => {
+            Kind::View {
+                fields, mutable, ..
+            } => {
                 c += &format!("{typ} {var}={{0}};\n");
                 r += &format!("let mut {var}=Record_{tag}{{");
                 for (k, (field, t)) in fields.iter().enumerate() {

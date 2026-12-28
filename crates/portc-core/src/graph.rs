@@ -194,6 +194,16 @@ impl<'a> Graph<'a> {
                         .any(|x| matches!(x.kind, Kind::Slice { .. }))
                     {
                         "bounded disjoint slices"
+                    } else if l.params.iter().any(|x| {
+                        matches!(
+                            x.kind,
+                            Kind::View {
+                                projection: true,
+                                ..
+                            }
+                        )
+                    }) {
+                        "read-only scalar projection of partial record"
                     } else if l.params.iter().any(|x| matches!(x.kind, Kind::View { .. })) {
                         "initialized record view"
                     } else if l.params.iter().any(|x| matches!(x.kind, Kind::Cell { .. })) {

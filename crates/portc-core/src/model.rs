@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const SCHEMA: u32 = 3;
+pub const SCHEMA: u32 = 4;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
@@ -87,6 +87,7 @@ pub enum Kind {
         mutable: bool,
     },
     View {
+        projection: bool,
         fields: Vec<(String, String)>,
         mutable: bool,
     },

@@ -9,3 +9,6 @@ Freeze the Rust and native implementation in the commit adding this file. Evalua
 * Run negative controls by breaking sharing, redirecting a cycle, modifying failure outputs, corrupting generated arithmetic, dropping events and changing source dependencies. Compare process observations against uninstrumented reference C, including nonzero normal exit. Exercise allocation denial and collection cleanup separately from generated scalar comparisons.
 
 The original research data, external projects, private paths, individual addresses and raw traces stay outside the repository. Distribute pinned acquisition and replay scripts with aggregate results. Record any configuration-only adaptations and the exact code freeze in the report.
+## Second freeze
+
+Investigate zero accepted functions on c-algorithms. Add a general partial-record read projection on the development set. Require a real mutation, nested access and opaque-pointer negative as well as a scalar-field positive. Re-run all five projects as regressions. Use the complete static CMake target of json-c 0.18 as an additional fresh library after freezing this improvement. This is the json-c project, distinct from the earlier cJSON experiments. Do not supply partial-view annotations. Keep preparation errors and any required flag changes separate from transformation results.

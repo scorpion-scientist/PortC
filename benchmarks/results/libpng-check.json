@@ -1,0 +1,10 @@
+[
+  {
+    "function": "png_safe_add",
+    "source": "png.c",
+    "line": 1207,
+    "last_row": "local_ed61f17377_png_safe_add 15",
+    "gcc_exit": 1,
+    "diagnostic": "<trial>/libpng-1.6.44/png.c:1218:19: runtime error: signed integer overflow: 2147483647 - -1 cannot be represented in type 'int'\n"
+  }
+]

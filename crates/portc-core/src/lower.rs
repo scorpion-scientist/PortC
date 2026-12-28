@@ -9,6 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 pub struct Types {
     aliases: BTreeMap<String, String>,
     records: BTreeMap<String, Vec<(String, String)>>,
+    incomplete: BTreeSet<String>,
     constants: BTreeMap<String, i128>,
 }
 impl Types {
@@ -17,12 +18,14 @@ impl Types {
         match kind(n) {
             "TypedefDecl" => {
                 let tag = &n["inner"][0]["ownedTagDecl"];
-                let t = if kind(tag) == "RecordDecl" {
-                    field(tag, "id")
-                } else {
-                    ty(n)
+                let t = match (kind(tag), field(tag, "name")) {
+                    ("RecordDecl", "") => field(tag, "id").to_owned(),
+                    ("RecordDecl", label) if ty(n).starts_with("struct ") => {
+                        format!("struct {label}")
+                    }
+                    _ => ty(n).to_owned(),
                 };
-                self.aliases.insert(name.into(), t.into());
+                self.aliases.insert(name.into(), t);
             }
             "RecordDecl" if field(n, "tagUsed") == "struct" && n["completeDefinition"] == true => {
                 let mut fields = vec![];
@@ -31,16 +34,24 @@ impl Types {
                         || v["isBitfield"] == true
                         || ident(field(v, "name")).is_err()
                         || ty(v).contains("const")
+                        || ty(v).contains("volatile")
                     {
-                        return;
+                        continue;
                     }
-                    let Ok(r) = self.num(ty(v)) else { return };
-                    fields.push((field(v, "name").to_owned(), r.to_owned()));
+                    if let Ok(r) = self.num(ty(v)) {
+                        fields.push((field(v, "name").to_owned(), r.to_owned()));
+                    }
                 }
-                if !fields.is_empty() && fields.len() <= 12 {
-                    self.records.insert(field(n, "id").into(), fields.clone());
+                if !fields.is_empty() {
+                    let mut keys = vec![field(n, "id").to_owned()];
                     if !name.is_empty() {
-                        self.records.insert(format!("struct {name}"), fields);
+                        keys.push(format!("struct {name}"));
+                    }
+                    for k in keys {
+                        if fields.len() != kids(n).len() || fields.len() > 12 {
+                            self.incomplete.insert(k.clone());
+                        }
+                        self.records.insert(k, fields.clone());
                     }
                 }
             }
@@ -91,7 +102,7 @@ impl Types {
             "float" => "f32",
             "double" => "f64",
             "_Bool" => "bool",
-            x => bail!("unsupported C type {x:?}"),
+            _ => bail!("unsupported C type {t:?}"),
         })
     }
 }
@@ -631,11 +642,49 @@ pub fn function(f: &N, body: &N, t: &Types) -> Result<Lowering> {
             let mutable = !inner.trim_start().starts_with("const ");
             let canonical = t.canonical(inner);
             if let Some(fields) = t.records.get(canonical) {
+                let projection = t.incomplete.contains(canonical);
+                let fields = if projection {
+                    // Retain only directly observed scalar fields. Any write through
+                    // a member or unmodeled access prevents a borrowed snapshot.
+                    let mut used = BTreeSet::new();
+                    let mut writes = false;
+                    walk(body, &mut |n| {
+                        if kind(n) == "MemberExpr"
+                            && n["isArrow"] == true
+                            && ref_id(&n["inner"][0]) == field(p, "id")
+                        {
+                            used.insert(field(n, "name").to_owned());
+                        }
+                        if (matches!(op(n), "=" | "++" | "--")
+                            || kind(n) == "CompoundAssignOperator")
+                            && kind(strip(&n["inner"][0])) == "MemberExpr"
+                        {
+                            writes = true
+                        }
+                    });
+                    let selected = fields
+                        .iter()
+                        .filter(|(key, _)| used.contains(key))
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    ensure!(
+                        !writes
+                            && !used.is_empty()
+                            && selected.len() == used.len()
+                            && used.len() <= 12,
+                        "unmodeled field or mutation in partial view"
+                    );
+                    cx.req.insert("read-only field projection from a live record, omitted fields unobserved, owner remains external".into());
+                    selected
+                } else {
+                    fields.clone()
+                };
                 (
                     "View",
                     Kind::View {
-                        fields: fields.clone(),
-                        mutable,
+                        projection,
+                        fields,
+                        mutable: mutable && !projection,
                     },
                 )
             } else {

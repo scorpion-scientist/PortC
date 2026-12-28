@@ -235,3 +235,31 @@ fn control_flow_and_counted_loops() {
     assert_eq!(r.decisions[0].decision, AcceptedUnderConditions);
     assert_eq!(r.decisions[1].decision, Unsupported);
 }
+
+#[test]
+fn project_only_direct_reads_of_opaque_records() {
+    let t = Fixture::new("projection");
+    t.set(
+        "x.c",
+        r#"
+        typedef struct Stats Stats;
+        struct Stats {void *state; unsigned count; unsigned max;};
+        unsigned size(const Stats *r){return r->max-r->count;}
+        unsigned bump(Stats *r){r->count++;return r->count;}
+        int opaque(Stats *r){return r->state!=0;}
+        unsigned nested(Stats *r){return ((Stats *)r->state)->count;}
+    "#,
+    );
+    let r = t.verify();
+    assert_eq!(r.stats.verified, 1);
+    assert!(r.decisions[0]
+        .representation
+        .as_ref()
+        .unwrap()
+        .contains("projection"));
+    assert!(r
+        .decisions
+        .iter()
+        .skip(1)
+        .all(|d| d.decision == Unsupported));
+}
