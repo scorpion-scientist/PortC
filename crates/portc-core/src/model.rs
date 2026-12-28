@@ -1,7 +1,7 @@
 use serde::{Deserialize, Serialize};
 use std::{collections::BTreeMap, path::PathBuf};
 
-pub const SCHEMA: u32 = 5;
+pub const SCHEMA: u32 = 6;
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields, default)]
 pub struct Config {
@@ -59,6 +59,7 @@ pub struct Function {
     pub pointer_origins: BTreeMap<String, std::collections::BTreeSet<String>>,
     pub effects: Vec<String>,
     pub nodes: BTreeMap<String, u32>,
+    pub region: Option<crate::memory::Region>,
     pub lowering: Option<Lowering>,
     pub issue: String,
 }

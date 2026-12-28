@@ -7,8 +7,12 @@ pub fn item(g: &Graph<'_>, i: usize) -> String {
     let tag = &g.tags[i];
     let mut out = String::new();
     let mut args = vec![];
-    for p in &l.params {
-        let n = local(&p.name);
+    for (idx, p) in l.params.iter().enumerate() {
+        let n = if idx == 0 && f.region.is_some() {
+            "region".into()
+        } else {
+            local(&p.name)
+        };
         let mut typ = p.rust.clone();
         if let Kind::View { fields, .. } = &p.kind {
             typ = format!("Record_{tag}");
@@ -55,8 +59,14 @@ pub fn crate_source(g: &Graph<'_>, verified: bool) -> String {
     let mut code = String::from(
         "#![forbid(unsafe_code)]\n#![allow(unused_parens,non_snake_case,non_camel_case_types)]\n",
     );
+    let mut seen = std::collections::BTreeSet::new();
     for &i in &g.order {
         if !verified || g.entries[i].decision == Decision::AcceptedUnderConditions {
+            if let Some(r) = &g.funcs[i].1.region {
+                if r.linked() && seen.insert(crate::memory::synthesis::element(r)) {
+                    code += &crate::memory::synthesis::declaration(r);
+                }
+            }
             code += &item(g, i);
         }
     }

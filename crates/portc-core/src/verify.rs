@@ -67,6 +67,9 @@ fn boundary(g: &Graph<'_>, i: usize) -> (String, String, usize) {
     let f = g.funcs[i].1;
     let l = f.lowering.as_ref().unwrap();
     let tag = &g.tags[i];
+    if let Some(r) = &f.region {
+        return crate::memory::observe::boundary(r, &f.name, tag);
+    }
     let seed = inputs(l);
     let n = seed.len();
     let rounds = if l.params.is_empty() { 1 } else { n * 2 };

@@ -177,6 +177,18 @@ impl<'a> Graph<'a> {
                         g.entries[i].reason = "missing caller proof for bounded allocation".into();
                         break;
                     }
+                    let source = g.funcs[i].1;
+                    let dest = g.funcs[j].1;
+                    let compatible = match (&source.region, &dest.region) {
+                        (Some(a), Some(b)) => a.compatible(&dest.name, b),
+                        (None, None) => true,
+                        _ => false,
+                    };
+                    if !compatible {
+                        g.entries[i].decision = Decision::Unresolved;
+                        g.entries[i].reason = "incompatible region contract across call".into();
+                        break;
+                    }
                     let assumptions = g.entries[j].obligations.clone();
                     g.entries[i].obligations.extend(assumptions);
                 }
@@ -184,7 +196,9 @@ impl<'a> Graph<'a> {
                 g.entries[i].obligations.dedup();
                 if g.entries[i].decision == Decision::PendingVerification {
                     let l = g.funcs[i].1.lowering.as_ref().unwrap();
-                    let repr = if g.funcs[i].1.name == "main" {
+                    let repr = if let Some(r) = &g.funcs[i].1.region {
+                        crate::memory::synthesis::select(r)
+                    } else if g.funcs[i].1.name == "main" {
                         "standalone, no-input Rust entry point"
                     } else if l.owned_length.is_some() {
                         "owned Vec with fallible reservation and consuming fold"

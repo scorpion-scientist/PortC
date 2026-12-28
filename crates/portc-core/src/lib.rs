@@ -4,6 +4,7 @@ mod emit;
 mod front;
 mod graph;
 mod lower;
+pub mod memory;
 pub mod model;
 mod points;
 mod process;

@@ -213,6 +213,7 @@ pub fn extract(
     };
     let mut current = String::new();
     let file = text(&c.file)?;
+    let mut schemas = crate::memory::extract::Shapes::default();
     let mut types = lower::Types::default();
     for raw in tree.inner {
         let n = &serde_json::from_str::<N>(raw.get())
@@ -222,6 +223,7 @@ pub fn extract(
             current = field(loc, "file").to_owned()
         }
         types.register(n);
+        schemas.register(n);
         if current != file || !loc["includedFrom"].is_null() {
             continue;
         }
@@ -273,7 +275,14 @@ pub fn extract(
         f.pointer_origins = crate::points::origins(n);
         match lower::function(n, body, &types) {
             Ok(l) => f.lowering = Some(l),
-            Err(e) => f.issue = e.to_string(),
+            Err(e) => {
+                f.issue = e.to_string();
+                f.region = crate::memory::extract::recover(n, body, &schemas);
+                if let Some(r) = &f.region {
+                    f.lowering = Some(crate::memory::synthesis::lower(r));
+                    f.issue.clear();
+                }
+            }
         }
         unit.functions.push(f)
     }
