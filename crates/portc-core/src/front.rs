@@ -187,8 +187,15 @@ pub fn extract(
         &c.dir,
         tmp,
     )?;
-    let tree: N =
-        serde_json::from_slice(&bytes).context("Clang AST exceeds limits or invalid JSON")?;
+    // Clang can produce hundreds of MB for a single intrinsics header. Keep
+    // only the wire bytes plus the current declaration's expanded tree.
+    #[derive(serde::Deserialize)]
+    struct Translation<'a> {
+        #[serde(borrow)]
+        inner: Vec<&'a serde_json::value::RawValue>,
+    }
+    let tree: Translation<'_> =
+        serde_json::from_slice(&bytes).context("invalid Clang translation unit")?;
     let source = fs::read(&c.file)?;
     let lines = source
         .iter()
@@ -202,13 +209,15 @@ pub fn extract(
         includes,
         ..Unit::default()
     };
-    let mut current = "";
+    let mut current = String::new();
     let file = text(&c.file)?;
     let mut types = lower::Types::default();
-    for n in kids(&tree) {
+    for raw in tree.inner {
+        let n = &serde_json::from_str::<N>(raw.get())
+            .context("invalid or too deeply nested Clang node")?;
         let loc = point(&n["loc"]);
         if !field(loc, "file").is_empty() {
-            current = field(loc, "file")
+            current = field(loc, "file").to_owned()
         }
         types.register(n);
         if current != file || !loc["includedFrom"].is_null() {

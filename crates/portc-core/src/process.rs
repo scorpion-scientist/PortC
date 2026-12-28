@@ -147,9 +147,23 @@ pub fn run(
             Ok(())
         });
     }
+    // Read the compiler's AST over a bounded pipe rather than creating a
+    // large transient file in the user's evidence directory.
+    if !native && args.iter().any(|arg| arg == "-ast-dump=json") {
+        cmd.stdout(std::process::Stdio::piped());
+    }
     let mut child = cmd
         .spawn()
         .with_context(|| format!("starting {}", args[0]))?;
+    const MAX_AST: u64 = 512 << 20;
+    let pipe = child.stdout.take().map(|stream| {
+        thread::spawn(move || -> std::io::Result<Vec<u8>> {
+            use std::io::Read;
+            let mut data = Vec::new();
+            stream.take(MAX_AST + 1).read_to_end(&mut data)?;
+            Ok(data)
+        })
+    });
     let status = loop {
         if let Some(s) = child.try_wait()? {
             break s;
@@ -164,12 +178,24 @@ pub fn run(
         }
         thread::sleep(Duration::from_millis(2));
     };
+    let stdout = if let Some(handle) = pipe {
+        let data = handle
+            .join()
+            .map_err(|_| anyhow::anyhow!("AST reader failed"))??;
+        ensure!(
+            data.len() as u64 <= MAX_AST,
+            "Clang JSON exceeds 512 MiB per unit"
+        );
+        data
+    } else {
+        fs::read(out)?
+    };
     let micros = start.elapsed().as_micros();
     let status = status
         .code()
         .with_context(|| format!("{} terminated by signal: {status}", args[0]))?;
     Ok(Observation {
-        stdout: fs::read(out)?,
+        stdout,
         stderr: fs::read(err)?,
         status,
         files: Default::default(),
