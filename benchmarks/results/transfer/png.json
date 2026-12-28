@@ -1,0 +1,7 @@
+{
+  "project": "png",
+  "selected_files": 17,
+  "application_exit": 1,
+  "seconds": 8.088,
+  "error": "[portc] 17 translation units, 2 workers\nError: indexing <trial>/libpng-1.6.44/intel/filter_sse2_intrinsics.c\n\nCaused by:\n    clang terminated by signal: signal: 25 (SIGXFSZ)\n"
+}
