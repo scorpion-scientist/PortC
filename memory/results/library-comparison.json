@@ -1,0 +1,27 @@
+{
+  "held.json": {
+    "verified": 7,
+    "comparisons": 812,
+    "decisions": {
+      "unsupported": 191,
+      "accepted_under_conditions": 7
+    },
+    "elapsed_s": [
+      8.263,
+      5.379
+    ]
+  },
+  "zlib.json": {
+    "verified": 3,
+    "comparisons": 287,
+    "decisions": {
+      "unsupported": 142,
+      "unresolved": 7,
+      "accepted_under_conditions": 3
+    },
+    "elapsed_s": [
+      8.554,
+      6.315
+    ]
+  }
+}

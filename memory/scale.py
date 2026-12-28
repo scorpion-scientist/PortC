@@ -1,7 +1,8 @@
 """Fan-out of actual aliasable two-root memory calls, separate source files."""
 import hashlib, json, subprocess as sp, tempfile, time, sys
 from pathlib import Path
-baseline, feature, output = map(Path,sys.argv[1:])
+baseline, feature, output = map(Path,sys.argv[1:4])
+repeat="--repeat" in sys.argv
 rows=[]
 with tempfile.TemporaryDirectory() as tmp:
     src=Path(tmp)
@@ -41,9 +42,8 @@ with tempfile.TemporaryDirectory() as tmp:
                 leaf(1)
             return cold
     for i in range(1,48):leaf(i)
-    trial(feature,'feature','verify',2,48)
+    if not repeat: trial(feature,'feature','verify',2,48)
     for i in range(48,1000):leaf(i)
-    trial(baseline,'baseline','translate',2,1000)
+    if not repeat: trial(baseline,'baseline','translate',2,1000)
     parallel=trial(feature,'feature','translate',2,1000)
-    assert parallel==trial(feature,'feature','translate',1,1000)
-
+    if not repeat: assert parallel==trial(feature,'feature','translate',1,1000)

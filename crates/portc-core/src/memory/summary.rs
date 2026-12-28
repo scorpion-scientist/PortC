@@ -1,6 +1,6 @@
 //! Graph structure, region constraints, and evidence joining.
 use super::*;
-use crate::{graph::Graph, model::*, store::save};
+use crate::{graph::Graph, model::*};
 use serde_json::{json, Value as Json};
 use std::{collections::BTreeSet, path::Path as FilePath};
 
@@ -127,7 +127,11 @@ pub(crate) fn publish(
             }
         }
     }
-    let mut nodes = Vec::new();
+    // Serialize one function at a time. The policy list can be much
+    // larger than the retained program and is not a project-wide index.
+    use std::io::Write;
+    let mut out = std::io::BufWriter::new(std::fs::File::create(dir.join("memory.json"))?);
+    out.write_all(br#"{"version":1,"functions":["#)?;
     for (i, (u, f)) in g.funcs.iter().enumerate() {
         let e = &g.entries[i];
         let roles = &joined[scc[i]];
@@ -148,15 +152,21 @@ pub(crate) fn publish(
             holds.push("establish lifetime of retained and returned aliases")
         }
         let recursive = members[scc[i]].len() > 1 || g.deps[i].contains(&i);
-        nodes.push(json!({
-            "id":e.id,"symbol":f.name,"unit":units[*u].logical_path,"line":f.line,
-            "static":{"callees":e.callees,"unlinked":unresolved[i],"operations":f.accesses,"region":f.region},
-            "inferred":{"origins":f.pointer_origins,"component":scc[i],"recursive":recursive,
-                "local_roles":local[i],"transitive_roles":roles},
-            "synthesis":{"alternatives":f.region.as_ref().map(synthesis::choices),
-                "selected":e.representation,"verdict":e.decision},
-            "assumptions":e.obligations,"questions":holds,"diagnosis":e.reason
-        }));
+        if i > 0 {
+            out.write_all(b",")?;
+        }
+        serde_json::to_writer(
+            &mut out,
+            &json!({
+                "id":e.id,"symbol":f.name,"unit":units[*u].logical_path,"line":f.line,
+                "static":{"callees":e.callees,"unlinked":unresolved[i],"operations":f.accesses,"region":f.region},
+                "inferred":{"origins":f.pointer_origins,"component":scc[i],"recursive":recursive,
+                    "local_roles":local[i],"transitive_roles":roles},
+                "synthesis":{"alternatives":f.region.as_ref().map(synthesis::choices),
+                    "selected":e.representation,"verdict":e.decision},
+                "assumptions":e.obligations,"questions":holds,"diagnosis":e.reason
+            }),
+        )?;
     }
     let observed = runs
         .iter()
@@ -170,10 +180,11 @@ pub(crate) fn publish(
             })
         })
         .collect::<Vec<_>>();
-    save(
-        &dir.join("memory.json"),
-        &json!({"version":1,"functions":nodes,"observed":observed}),
-    )
+    out.write_all(br#"],"observed":"#)?;
+    serde_json::to_writer(&mut out, &observed)?;
+    out.write_all(b"}")?;
+    out.flush()?;
+    Ok(())
 }
 
 #[test]
