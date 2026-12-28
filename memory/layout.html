@@ -1,0 +1,56 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PortC | Memory model reconstruction</title>
+<style>
+:root{--bg:#f4f6f8;--ink:#18304a;--paper:white;--line:#cdd9dd;--link:#006e65;--other:#ac4b16;color-scheme:light}
+:root.dark{--bg:#101c27;--ink:#e1eff7;--paper:#182936;--line:#405563;--link:#79e2cd;--other:#ffac6d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.64 system-ui;overflow-wrap:anywhere}
+header{background:#102a41;color:#fff;padding:42px max(5vw,20px);border-top:6px solid #69d3c2}
+header span,figcaption{font:600 13px/1.6 monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--link)}
+header span{color:#85e8dc}header h1{font:500 clamp(2rem,5vw,4rem)/1.08 Georgia;margin:.35em 0}
+main{display:grid;grid-template-columns:220px minmax(0,925px);gap:28px;max-width:1270px;padding:26px;margin:auto}
+aside{position:sticky;top:16px;max-height:95vh;overflow:auto}article>section{padding:clamp(15px,3vw,34px);border:1px solid var(--line);border-radius:14px;background:var(--paper);margin-bottom:18px}
+h1,h2{line-height:1.24;letter-spacing:-.025em}h1{margin-top:0;font-size:1.95rem}h2{margin-top:1.5em}
+button{padding:8px 12px;margin:3px 4px 4px 0;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:inherit;cursor:pointer}
+nav a{display:block;text-decoration:none;padding:6px 0;font-size:14px}a{color:var(--link)}summary{cursor:pointer}
+pre, .overflow{overflow:auto}pre{background:#11283d;color:#d7f8f5;padding:16px;border-radius:9px;line-height:1.5}code{font-size:.92em}
+figure{margin:20px 0;background:var(--bg);padding:15px;border-radius:10px}figure p{font-size:.9rem}
+svg{width:100%;min-width:620px}svg text{font:600 16px monospace;fill:var(--ink);text-anchor:middle}input{width:100%;accent-color:var(--link)}
+table{font-size:.88rem;width:100%;border-collapse:collapse;line-height:1.45}td,th{padding:10px;vertical-align:top;text-align:left;min-width:7rem;border-bottom:1px solid var(--line)}th{background:var(--bg)}
+@media(max-width:820px){main{display:block;padding:12px}aside{position:static;margin-bottom:12px}nav{max-height:145px;overflow:auto}}
+@media print{aside,#controls,input{display:none}main{display:block;padding:0}article>section{break-before:page;padding:0;border:0}body,header,article>section,pre{background:white!important;color:black!important}pre{white-space:pre-wrap}svg{min-width:0}figure,tr{break-inside:avoid}td,th{min-width:0;font-size:9pt}}
+</style>
+<header><span>PortC / Engineering reference / Schema 6</span><h1>Memory model reconstruction</h1>Shared storage, object identity and observable behavior</header>
+<main><aside><button id="theme">Light / dark</button><nav></nav></aside><article>BODYHERE</article></main>
+<script>
+const log=TRACEHERE, q=s=>document.querySelector(s);
+for(const s of document.querySelectorAll('article h1,article h2')){
+ const link=document.createElement('a');link.href='#'+s.parentNode.id;link.textContent=s.textContent;
+ if(s.tagName==='H2')link.style.paddingLeft='12px';q('nav').append(link)
+}
+q('#theme').onclick=()=>document.documentElement.classList.toggle('dark');
+const points=[[172,48],[48,229],[305,229]];
+function show(t){
+ const current=log.edges.filter(e=>e.start<=t&&e.end>t);
+ const node=id=>log.objects.indexOf(id);
+ let svg='';
+ function label(x,y,text){svg+='<text x="'+x+'" y="'+y+'">'+text+'</text>'}
+ for(const e of current){
+   const i=node(e.slot[0]),j=node(e.target[0]),back=e.slot[1]===16;
+   const [x,y]=points[i],[u,v]=points[j];
+   const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+   const bend=back?81:29;
+   svg+='<path d="M'+x+' '+y+' Q'+((x+u)/2-dy*bend/len)+' '+((v+y)/2+dx*bend/len)+' '+(u-dx*33/len-dy*bend*0.22/len)+' '+(v-dy*33/len+dx*bend*0.22/len)+'" fill="none" stroke="var(--'+(back?'other':'link')+')" stroke-width="2.7" stroke-dasharray="'+(back?'6 4':'none')+'" marker-end="url(#arrow)"/>'
+ }
+ for(const [i,[x,y]] of points.entries()){
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="28" fill="var(--paper)" stroke="var(--line)" stroke-width="2"/>';label(x,y+6,'O'+log.objects[i])
+ }
+ label(607,39,'region[slot]');['slot','next','parent'].forEach((s,j)=>label(480+126*j,83,s));
+ for(let i=0;i<3;i++){
+   label(480,132+i*50,i);
+   [8,16].forEach((k,j)=>{const e=current.find(e=>node(e.slot[0])===i&&e.slot[1]===k);label(606+j*126,132+i*50,e?node(e.target[0]):'–')})
+ }
+ q('#graph').innerHTML=svg;q('#phase').textContent='Event '+t+' of 80 · '+current.length+' recorded live edges';q('#step').value=t;
+}
+q('#step').oninput=e=>show(+e.target.value);document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>show(+b.dataset.step));
+show(65);
+</script></html>

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased • Memory reconstruction
+
+* Added the `memory STORE` command, component effects, evolving trace links and candidate rejection records. Start a fresh store for schema 6.
+* Lowered eligible region operations into safe Rust calls and checked post-call state across all test slots.
+* Added [reproduction instructions](memory/README.md), control cases, an interactive trace and measurements against 0.1.0.
+
 ## 0.1.0 • Initial engineering preview
 
 * Added the Rust core and CLI, build reconstruction, Clang inventory and deterministic cross-unit analysis.

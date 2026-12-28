@@ -1,0 +1,624 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PortC | Memory model reconstruction</title>
+<style>
+:root{--bg:#f4f6f8;--ink:#18304a;--paper:white;--line:#cdd9dd;--link:#006e65;--other:#ac4b16;color-scheme:light}
+:root.dark{--bg:#101c27;--ink:#e1eff7;--paper:#182936;--line:#405563;--link:#79e2cd;--other:#ffac6d;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.64 system-ui;overflow-wrap:anywhere}
+header{background:#102a41;color:#fff;padding:42px max(5vw,20px);border-top:6px solid #69d3c2}
+header span,figcaption{font:600 13px/1.6 monospace;letter-spacing:.07em;text-transform:uppercase;color:var(--link)}
+header span{color:#85e8dc}header h1{font:500 clamp(2rem,5vw,4rem)/1.08 Georgia;margin:.35em 0}
+main{display:grid;grid-template-columns:220px minmax(0,925px);gap:28px;max-width:1270px;padding:26px;margin:auto}
+aside{position:sticky;top:16px;max-height:95vh;overflow:auto}article>section{padding:clamp(15px,3vw,34px);border:1px solid var(--line);border-radius:14px;background:var(--paper);margin-bottom:18px}
+h1,h2{line-height:1.24;letter-spacing:-.025em}h1{margin-top:0;font-size:1.95rem}h2{margin-top:1.5em}
+button{padding:8px 12px;margin:3px 4px 4px 0;background:var(--paper);border:1px solid var(--line);border-radius:6px;color:inherit;cursor:pointer}
+nav a{display:block;text-decoration:none;padding:6px 0;font-size:14px}a{color:var(--link)}summary{cursor:pointer}
+pre, .overflow{overflow:auto}pre{background:#11283d;color:#d7f8f5;padding:16px;border-radius:9px;line-height:1.5}code{font-size:.92em}
+figure{margin:20px 0;background:var(--bg);padding:15px;border-radius:10px}figure p{font-size:.9rem}
+svg{width:100%;min-width:620px}svg text{font:600 16px monospace;fill:var(--ink);text-anchor:middle}input{width:100%;accent-color:var(--link)}
+table{font-size:.88rem;width:100%;border-collapse:collapse;line-height:1.45}td,th{padding:10px;vertical-align:top;text-align:left;min-width:7rem;border-bottom:1px solid var(--line)}th{background:var(--bg)}
+@media(max-width:820px){main{display:block;padding:12px}aside{position:static;margin-bottom:12px}nav{max-height:145px;overflow:auto}}
+@media print{aside,#controls,input{display:none}main{display:block;padding:0}article>section{break-before:page;padding:0;border:0}body,header,article>section,pre{background:white!important;color:black!important}pre{white-space:pre-wrap}svg{min-width:0}figure,tr{break-inside:avoid}td,th{min-width:0;font-size:9pt}}
+</style>
+<header><span>PortC / Engineering reference / Schema 6</span><h1>Memory model reconstruction</h1>Shared storage, object identity and observable behavior</header>
+<main><aside><button id="theme">Light / dark</button><nav></nav></aside><article><section id="engineering-decision" class="level1">
+<h1>Engineering decision</h1>
+<p><strong>Use one caller-owned region and stable object identities for closed, non-reclaiming memory operations.</strong> The original pointer-to-reference route cannot express two overlapping mutable arguments safely. A region boundary changes both the function signature and the code using the pointers. It can also preserve cycles, multiple memberships and alias-visible mutations without allocating one object per edge.</p>
+<p>This is an experimental extension of PortC 0.1.0. It answers the central question positively within a narrow domain. The system synthesizes a safe private API for eligible operations. It does not reconstruct arbitrary C ownership or migrate a library’s public clients.</p>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Measured outcome</th>
+<th>Scope</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>0 → 8 of 8</td>
+<td>New conditional equivalents on a designed memory panel, 33,534 comparisons</td>
+</tr>
+<tr class="even">
+<td>513 of 513</td>
+<td>Matching snapshots during two million iterations on 17 nodes. An incorrect parent link changed every snapshot.</td>
+</tr>
+<tr class="odd">
+<td>10 → 10 of 350</td>
+<td>Accepted functions in two known external libraries. No additional transfer demonstrated.</td>
+</tr>
+<tr class="even">
+<td>1,000 of 1,000</td>
+<td>Linked synthetic memory functions compiled, zero behavior checks at that size</td>
+</tr>
+<tr class="odd">
+<td>48 of 48</td>
+<td>Smaller linked project verified, including reuse and a clean recomputation</td>
+</tr>
+</tbody>
+</table></div>
+<section id="inspect-an-evolving-memory-graph" class="level2">
+<h2>Inspect an evolving memory graph</h2>
+<p>The viewer uses the actual edge intervals from the integrated C trace in <code>memory/results/timeline.json</code>. Three stack objects have two simultaneous link fields. The client initializes both relations, forms a two-node cycle and rewires a link to a third node. The table is a rendering of the corresponding Rust representation. It is derived from the C log. Independent C and Rust state comparisons come from the private function probes and the separate 17-node client.</p>
+<figure>
+<figcaption>Observed C relationships &nbsp; / &nbsp; Equivalent Rust handles</figcaption>
+<div id="controls"><button data-step="21">Initialized</button><button data-step="38">After ring</button><button data-step="65">After touch</button><button data-step="80">Frame ended</button></div>
+<div class="overflow"><svg viewBox="0 0 810 292" role="img" aria-label="Three C objects with two pointer fields each, alongside equivalent Rust slots">
+<defs><marker id="arrow" markerWidth="6" markerHeight="6" refX="5" refY="3" orient="auto"><path d="M0 0L6 3L0 6Z" fill="context-stroke"/></marker></defs>
+<g id="graph"></g></svg></div>
+<input id="step" type="range" min="0" max="80" value="65" aria-label="Event number">
+<div id="phase" aria-live="polite"></div>
+<p>Solid teal arrows show next at byte 8. Dashed orange arrows show parent at byte 16. A dash in the table means no live edge has been recorded. Object labels are run-local. Slots use the same order for illustration.</p>
+</figure>
+
+<p>The C workload ran for 80 recorded events. At event 38, objects 1 and 2 point to each other through next. At event 61, object 1 points to object 3 instead. At 65, object 3’s parent moves to object 1. The final return closes the stack epochs at event 80. Of the ten intervals, six initialize the links, three change a target and one repeats a prior target. The model preserves even same-target assignments.</p>
+</section>
+<section id="overlap-and-identity" class="level2">
+<h2>Overlap and identity</h2>
+<pre class="text"><code>One region     [ 0 ][ 1 ][ 2 ][ 3 ][ 4 ][ 5 ]
+p starts at      ^    |                       p[1] writes slot 1
+q starts at           ^    |                  q[1] writes slot 2
+                      └── q[0] sees the earlier p[1] store</code></pre>
+<p>The generated windows operation takes one mutable slice and two indices. All writes use that slice. The relative positions are dynamic even though the subscript constants are fixed. Equal roots and partial overlap are allowed. Independent subviews with overlapping mutable Rust borrows would violate the representation contract.</p>
+</section>
+</section>
+<section id="architecture" class="level1">
+<h1>Architecture</h1>
+<pre class="text"><code>C configuration and translation units
+  └── Clang typed trees, one unit per worker
+        ├── Ordinary lowering and effect summaries
+        └── Memory adapter → Region → Rust policy filter → proposed body
+                                ↓                            ↓
+                     shape and argument map ←→ direct-call linker
+                                               ↓
+                                     closed dependency order
+                                               ↓
+                       safe declarations, signatures, calls and updates
+                                               ↓
+                         C reference + checked C + Rust comparisons
+                                               ↓
+          effect components + decisions + optional trace → immutable revision</code></pre>
+<p>The original visitor gets first refusal. A rejected ordinary lowering can enter a distinct memory frontend. The memory model has no Rust type names or Clang node IDs in its operation grammar. Its adapters translate between source declarations, positional identities and target-specific code. This is an incremental integration. Previously supported cell, record, copy and Vec lowerings still use their existing paths. Only the C adapter and Rust backend have been implemented.</p>
+<section id="modules-and-responsibilities" class="level2">
+<h2>Modules and responsibilities</h2>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>File under crates/portc-core/src</th>
+<th>Implemented interface and boundary</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>memory/mod.rs</td>
+<td>Public neutral value types with ordered instructions, argument sorts, shapes and paths. Checked shape, arity, result and positional compatibility.</td>
+</tr>
+<tr class="even">
+<td>memory/extract.rs</td>
+<td>Exact typed subset extracted from Clang after resolving parameter IDs. Rejects unknown fields and unmodeled operations.</td>
+</tr>
+<tr class="odd">
+<td>memory/synthesis.rs</td>
+<td>Capability screening and deterministic preference order, shared or exclusive access, slot declaration and expression generation.</td>
+</tr>
+<tr class="even">
+<td>memory/observe.rs</td>
+<td>Independent C and Rust driver text. Initializes equivalent data and observes return and every slot after each call.</td>
+</tr>
+<tr class="odd">
+<td>graph.rs, emit.rs</td>
+<td>Unique symbol linking, dependency holds and coherent slot names per schema. Emit each type once per crate.</td>
+</tr>
+<tr class="even">
+<td>memory/summary.rs</td>
+<td>Iterative strongly connected components, role propagation, open targets, provenance and report streaming. Summaries are diagnostic.</td>
+</tr>
+<tr class="odd">
+<td>memory/timeline.rs, trace.rs</td>
+<td>Interval reconstruction over logical object epochs. Intersect store validity with both endpoint lifetimes.</td>
+</tr>
+<tr class="even">
+<td>lib.rs, store.rs, verify.rs</td>
+<td>Coordinate direct calls, thread-creation veto, comparisons, evidence and incremental publication.</td>
+</tr>
+</tbody>
+</table></div>
+</section>
+<section id="neutral-representation-and-evidence" class="level2">
+<h2>Neutral representation and evidence</h2>
+<p>A region is defined by a shape, arguments, operations and result sort. A scalar cell is a 32-bit word. A record is a finite ordered list of word and identity fields. A path starts at a formal argument and follows zero or more identity links. Values are input words, constants, identity paths, loads and equality tests. An operation writes a field or element, returns a value or forwards arguments to a result-producing callee. No arbitrary address is created. Each load follows the current links when it executes. Ordered statements preserve updates through aliases.</p>
+<p>A temporal vertex is a run-local allocation epoch. A relation identifies source object and byte offset, target object and byte offset, start and exclusive end event, plus the ending cause. For a store starting at byte b with width w, a previously recorded pointer slot starting at a is invalidated when [a,a+8) intersects [b,b+w). A new tracked pointer store opens another edge. At finalization clip the end to the earlier destruction of its endpoints. Missing end means open at end of the selected recording. This is a validity interval for an observed binding, not a proof of a borrow’s full lifetime.</p>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Evidence class</th>
+<th>Location and interpretation</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Static</td>
+<td><code>memory.json</code> contains admitted instructions, source operations and linked and open call names. These are syntactic or typed facts within the selected configuration.</td>
+</tr>
+<tr class="even">
+<td>Inferred</td>
+<td>Origins, component IDs and propagated may-roles. Over-approximation is limited to the modeled relations.</td>
+</tr>
+<tr class="odd">
+<td>Assumed</td>
+<td><code>assumptions</code> list non-null, initialization, bounds, exclusivity, identity, lifetime and other prerequisites. A user must establish them at a boundary.</td>
+</tr>
+<tr class="even">
+<td>Observed</td>
+<td><code>trace/N/objects.json</code>, <code>relations.json</code> and <code>events.jsonl</code> provide per-run objects, intervals and ordered events. Null and unmapped pointer reads and stores are distinguished.</td>
+</tr>
+<tr class="odd">
+<td>Unresolved</td>
+<td>Questions, missing targets, unsupported rules, rejected checks and dependency failures. No successful trace overrides them.</td>
+</tr>
+<tr class="even">
+<td>Validated on samples</td>
+<td><code>report.json</code> and <code>checks</code> retain the C and Rust observations. <code>memory.json</code> joins representation selection to the final verdict.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The neutral grammar describes new closed regions. Auxiliary source summaries still retain C provenance strings. No second source language has tested portability. The representation lacks arbitrary allocation operations, general path predicates and a thread memory-order semantics.</p>
+</section>
+<section id="representation-synthesis" class="level2">
+<h2>Representation synthesis</h2>
+<p>Only inputs passing the structural gate receive the 18-alternative comparison. Each policy has explicit rejection or preference reasons. Choose the first survivor in a deterministic order. This is finite template selection over an inferred region. It is neither unrestricted synthesis nor a proof of global optimality.</p>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Constraint</th>
+<th>Decision</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Caller-owned initialized words</td>
+<td>Prefer a slice and explicit offsets.</td>
+</tr>
+<tr class="even">
+<td>Caller-owned linked schema</td>
+<td>Prefer an arena represented by a slice of slots and nonowning indices. A type fingerprint covers the full schema.</td>
+</tr>
+<tr class="odd">
+<td>Only observations</td>
+<td>Use a shared slice. A store or forwarded call conservatively requires exclusive region access.</td>
+</tr>
+<tr class="even">
+<td>Possible aliasing or retained link identity</td>
+<td>Separate references alone do not express the full shared identity space. The selected representation allows repeated indices.</td>
+</tr>
+<tr class="odd">
+<td>No ownership transfer</td>
+<td>Exclude owning Box, Rc, Arc, Vec and VecDeque conversions at this boundary. No reference-counted anchor justifies Weak.</td>
+</tr>
+<tr class="even">
+<td>Shared mutation</td>
+<td>RefCell and lock-based strategies introduce additional failure or blocking conditions. Cow detachment could break alias visibility. Pin alone cannot express the edges.</td>
+</tr>
+<tr class="odd">
+<td>Fixed live set</td>
+<td>Generational handles add unnecessary state. Slot reuse would require new obligations. The safe policy disables raw unsafe access.</td>
+</tr>
+</tbody>
+</table></div>
+<p>A name in a candidate list does not imply an implemented emitter for it. The new emitter produces shared or exclusive slices with offsets or custom slot types. The existing owned reduction may still generate a Vec through its separate lifetime rule. A region is a borrowed allocation policy, not a recovered heap owner. Scoped exclusivity relies on the external caller. Indices are ordinary usize values, without runtime region branding. Borrowed return values and explicit multi-lifetime signatures are outside this grammar.</p>
+<details><summary>Inspect the complete generated Rust library</summary><pre>#![forbid(unsafe_code)]
+#![allow(unused_parens, non_snake_case, non_camel_case_types)]
+#[derive(Clone, Copy, Debug, Default)]
+pub struct Slot_fe3fca15327a00e5 {
+    pub v_value: u32,
+    pub v_next: usize,
+    pub v_parent: usize,
+}
+/// C function observe, lines 5–8.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_observe(region: &amp;mut [Slot_fe3fca15327a00e5], v_a: usize, v_b: usize, v_v: u32) -&gt; u32 {
+    region[region[v_a].v_next].v_value = v_v;
+    region[region[v_b].v_parent].v_value
+}
+/// C function windows, lines 12–16.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_windows(region: &amp;mut [u32], v_p: usize, v_q: usize, v_x: u32) -&gt; u32 {
+    region[v_p + 1] = v_x;
+    region[v_q + 1] = region[v_p];
+    region[v_q]
+}
+/// C function ring, lines 17–21.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_ring(region: &amp;mut [Slot_fe3fca15327a00e5], v_x: usize, v_y: usize) -&gt; u32 {
+    region[v_x].v_next = v_y;
+    region[v_y].v_next = v_x;
+    region[region[region[v_x].v_next].v_next].v_value
+}
+/// C function identify, lines 22–24.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_identify(region: &amp;[Slot_fe3fca15327a00e5], v_a: usize, v_b: usize) -&gt; u32 {
+    u32::from(region[v_a].v_next == v_b)
+}
+/// C function touch, lines 2–7.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_touch(region: &amp;mut [Slot_fe3fca15327a00e5], v_a: usize, v_b: usize, v_x: u32) -&gt; u32 {
+    region[v_a].v_next = v_b;
+    region[v_b].v_parent = v_a;
+    region[v_a].v_value = v_x;
+    region[v_b].v_value
+}
+/// C function update, lines 8–11.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_update(region: &amp;mut [u32], v_dst: usize, v_src: usize, v_value: u32) -&gt; u32 {
+    region[v_dst] = v_value;
+    region[v_src]
+}
+/// C function relink, lines 2–4.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_relink(
+    region: &amp;mut [Slot_fe3fca15327a00e5],
+    v_root: usize,
+    v_node: usize,
+    v_tag: u32,
+) -&gt; u32 {
+    let arg0 = region[v_root].v_parent;
+    let arg1 = v_node;
+    let arg2 = v_tag;
+    api_touch(region, arg0, arg1, arg2)
+}
+/// C function pass, lines 9–11.
+/// * live non-null objects, handles preserve equality, all links and accessed offsets in bounds, no slot reuse or observable raw addresses
+/// * private API, one initialized caller-owned region, no external access during operation
+pub fn api_pass(region: &amp;mut [u32], v_left: usize, v_right: usize, v_x: u32) -&gt; u32 {
+    let arg0 = v_left;
+    let arg1 = v_right;
+    let arg2 = v_x;
+    api_update(region, arg0, arg1, arg2)
+}
+</pre></details>
+</section>
+<section id="cross-file-integration-and-iteration" class="level2">
+<h2>Cross-file integration and iteration</h2>
+<p>Ordinary name resolution supplies the callee. A region tail call evaluates arguments into temporaries before borrowing the region for the callee. The linker checks both shapes and every argument sort. Mismatch, missing callee, recursive dependency or a failed behavioral check holds the caller. In a test, adding an unsupported conditional in the writer removed both that function and its unchanged caller from the accepted set. A reversed field order across two translation units was also held.</p>
+<p>An iterative Kosaraju pass groups the direct-call graph in O(V + E). Local role sets include reads, writes, possible escape, allocation, destruction, conditional paths, external calls, thread transfer, synchronization and atomic use. Their least union solution on the component DAG is obtained in reverse order. For bounded role count R, propagation costs O(R(V + E)) apart from set costs. Unlinked-name discovery can scan each function’s callees repeatedly. Worst-case cost includes the sum of squared out-degrees. This analysis is context-insensitive and cannot prove ownership.</p>
+<p>Schema 6 preserves the existing per-unit and closure-keyed reuse. The new region travels with cached unit facts. All project linking and component summaries are recomputed. Analysis workers can process independent units, while whole-program decisions and trace decoding remain coordinated. Streaming the evidence avoids building a second complete JSON tree. The store still reads individual artifacts when verifying manifests. No incremental SCC algorithm or aggregate RAM governor is implemented.</p>
+</section>
+<section id="verification-protocol" class="level2">
+<h2>Verification protocol</h2>
+<p>The new drivers use six word slots with roots at positions 0–2 and literal subscripts 0–3, or three record slots with total links and at most three roots. The first two-link, two-root example has 3⁸ = 6,561 combinations. Assignment of roots and links uses base-three digits. The generator enforces a minimum of 243 cases and caps the exponent at eight. Larger shapes can miss combinations and higher fields may always use zero. Scalar values follow deterministic patterns, not exhaustive domains. No null or reclaimed link appears in these observations. Compare numeric values and pointer differences relative to the C slot array against Rust indices. The independent larger client also permutes slot identity.</p>
+<p>All new Rust output compiles under <code>forbid(unsafe_code)</code>. The native program, private boundary and the CLI’s Linux system interfaces retain their own safety requirements. The baseline’s independent checked-C harness runs with UB traps. A diagnostic or failing dependency prevents approval. An observed match does not establish all-input equivalence. Avoid untrusted projects. Explicit native execution, resource limits and a fresh working directory cannot isolate hostile software.</p>
+</section>
+<section id="what-remains-open" class="level2">
+<h2>What remains open</h2>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Situation</th>
+<th>Demonstration and limit</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Shared mutation</td>
+<td>Same or distinct roots, direct reads after writes, cross-file tail calls. No simultaneous outside observer.</td>
+</tr>
+<tr class="even">
+<td>Circular graph</td>
+<td>Shared indices and cyclic paths work with fixed slots. No per-node reclamation.</td>
+</tr>
+<tr class="odd">
+<td>Intrusive membership</td>
+<td>Two link fields can change independently. No proof of general queue or index invariants.</td>
+</tr>
+<tr class="even">
+<td>Overlap</td>
+<td>Dynamic root offsets with fixed literal element displacements. General computed byte ranges and arbitrary copies remain open.</td>
+</tr>
+<tr class="odd">
+<td>Conditional ownership</td>
+<td>Two native executions distinguish borrowed and allocated histories. No union-of-lifetimes generator.</td>
+</tr>
+<tr class="even">
+<td>Transfer</td>
+<td>Creation, retention, forwarding and cleanup across files are observed. Delegated release remains ambiguous.</td>
+</tr>
+<tr class="odd">
+<td>Dynamic structures</td>
+<td>Links can change over time and observed graphs can grow. Generated region operations assume the live set stays fixed.</td>
+</tr>
+<tr class="even">
+<td>Concurrency</td>
+<td>Atomic, mutex and thread roles are reported. Known thread creation prevents tracing. No general race, synchronization or reclamation proof.</td>
+</tr>
+<tr class="odd">
+<td>External relationships</td>
+<td>Unlinked targets and callbacks are recorded. Retention contracts and native foreign boundaries remain unresolved.</td>
+</tr>
+</tbody>
+</table></div>
+<p>The next experiment should derive an embedding for a real caller’s allocation graph, validate that every entry has a unique live slot, and preserve foreign observers when returning mutated data. Then add nullable handles, deletion generations and guarded release. Avoid widening the accepted contract until independent clients can distinguish wrong aliasing and cleanup.</p>
+</section>
+</section>
+<section id="experimental-findings" class="level1">
+<h1>Experimental findings</h1>
+<section id="what-changed" class="level2">
+<h2>What changed</h2>
+<p>The feature automatically reconstructed <strong>eight of eight</strong> deliberately supported memory functions. PortC 0.1.0 accepted <strong>zero of eight</strong>. Each new function received a representation, compiled in a separate Rust crate under <code>forbid(unsafe_code)</code>, and passed the recorded comparisons. Across the eight positive and nine conservative functions, this is 8/17 selected, 8/8 compiled, 8/8 conditional matches, 8/8 safe generated bodies and 9/17 held. None replaced an existing public C interface.</p>
+<p>The capability is narrow. The test panel is a development set, with legal region layouts supplied by the test harness. It does not estimate coverage of arbitrary codebases. The program adapter discovers the fields, operations and call argument mapping from the Clang tree. The embedding of actual caller-owned memory into a dense region remains a caller precondition.</p>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Function</th>
+<th>Result and observer</th>
+<th style="text-align: right;">Cases</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>touch</td>
+<td>Create object links in both directions, mutate payload and read through another handle</td>
+<td style="text-align: right;">6,561</td>
+</tr>
+<tr class="even">
+<td>observe</td>
+<td>Write along next, read along parent</td>
+<td style="text-align: right;">6,561</td>
+</tr>
+<tr class="odd">
+<td>ring</td>
+<td>Establish a cycle, traverse it</td>
+<td style="text-align: right;">6,561</td>
+</tr>
+<tr class="even">
+<td>identify</td>
+<td>Test identity with a read-only region</td>
+<td style="text-align: right;">6,561</td>
+</tr>
+<tr class="odd">
+<td>relink</td>
+<td>Resolve a link, reborrow the same region in another file</td>
+<td style="text-align: right;">6,561</td>
+</tr>
+<tr class="even">
+<td>update</td>
+<td>Write and observe a potentially aliased scalar cell</td>
+<td style="text-align: right;">243</td>
+</tr>
+<tr class="odd">
+<td>pass</td>
+<td>Cross-file scalar forwarding</td>
+<td style="text-align: right;">243</td>
+</tr>
+<tr class="even">
+<td>windows</td>
+<td>Two overlapping or distinct subranges with ordered writes</td>
+<td style="text-align: right;">243</td>
+</tr>
+<tr class="odd">
+<td><strong>Total</strong></td>
+<td><strong>Zero differing rows</strong></td>
+<td style="text-align: right;"><strong>33,534</strong></td>
+</tr>
+</tbody>
+</table></div>
+<p>The linked two-file panel took 1.0002 s in the final measurement versus 0.2658 s in the baseline, which ran no private comparisons on that input. The report for the panel occupies 23,833 bytes beyond existing evidence. Seven of the eight signatures borrow exclusively, and one is shared. No automatic owning-value promotion was attempted. The nine conservative cases exercise retention, callback dispatch, mutexes, thread creation, atomics, conditional free, conditional creation, returned allocation and recursion. All nine retained C. No new compiler failure, exercised undefined behavior trap or accidental approval was observed in these panels. A held function provides no behavioral validation.</p>
+</section>
+<section id="ownership-aliasing-and-mutation-controls" class="level2">
+<h2>Ownership, aliasing and mutation controls</h2>
+<p>The separate protocol program records 69 events for a loan and 71 for ownership. One run writes the local through a retained callback alias and prints 42. The other allocates, calls the same callback, releases in a different file and prints 17. Both runs matched uninstrumented reference C. The single observed heap allocation in this protocol had no uniquely inferred ownership policy. Return transfer and delegated release both fit. This is a useful refusal. A rate of successful ownership reconstruction beyond the fixed borrowed domain is not established.</p>
+<p>The 17-node mixed-operation driver executed two million iterations per launch. It compared all payloads, next and parent edges, and a running result after the first 512 iterations and at the final iteration. Each correct Rust variant matched all 513 sampled snapshots. A wrong reverse link changed 513/513. This observer is independent of the per-function generator. Its client loop and identity mapping were hand-written. Intermediate states between sampled points could still differ.</p>
+<p>The bounded Z3 4.13.3 test varied roots, all two-link topologies on three objects, all slot permutations, and 32-bit payloads for the abstract observe operation. The disagreement formula was unsatisfiable. A version reading prior state produced a satisfying model. This is a bounded law of the encoding. No solver checks the entire translator. See <code>results/laws.json</code> for the counterexample.</p>
+</section>
+<section id="transfer-and-regressions" class="level2">
+<h2>Transfer and regressions</h2>
+<p>Original and feature builds used the same pinned external harness. Both accepted 7/198 c-algorithms definitions across 19 files and 3/152 zlib definitions across 15 files. The evidence comparison matched for all ten, including 812 and 287 observed calls respectively. Neither library gained an accepted function. They are prior research targets. Still missing are variable extents, arbitrary record combinations, nullable links, opaque allocator policies and safe adaptation of real client state.</p>
+<p>The original records and owned-buffer examples retained 9/10 and 1/1 conditional matches. The shared graph, reallocation and queue trace workloads retained their event counts. The full local suite includes nine CLI tests, six core tests and both Python control suites. Changes to a callee removed its caller, differently ordered schemas were held, renaming identifiers preserved eligibility and stale memory evidence was refused. Test harnesses use native trusted input.</p>
+</section>
+<section id="throughput-and-overhead" class="level2">
+<h2>Throughput and overhead</h2>
+<p>Debian 13 x86-64, two-CPU quota, 8 GiB memory limit, Clang/LLVM 19.1.7 and Rust 1.100.1, optimized PortC. The large runs overlapped other engineering work. Each scale point is a single run. The one/two-worker elapsed ratio is descriptive. Toolchain builds, file caching and scheduling confound any speed estimate. Do not infer a speedup from the baseline taking longer despite generating nothing.</p>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Synthetic alias fan-out</th>
+<th style="text-align: right;">Compiled / verified</th>
+<th style="text-align: right;">Wall s</th>
+<th style="text-align: right;">Parent peak KiB</th>
+<th style="text-align: right;">Largest child KiB</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>Original, 1,000 files, 2 workers</td>
+<td style="text-align: right;">0 / 0</td>
+<td style="text-align: right;">72.377</td>
+<td style="text-align: right;">11,832</td>
+<td style="text-align: right;">63,516</td>
+</tr>
+<tr class="even">
+<td>Feature, 1,000 files, 1 worker</td>
+<td style="text-align: right;">1,000 / 0</td>
+<td style="text-align: right;">139.391</td>
+<td style="text-align: right;">86,428</td>
+<td style="text-align: right;">102,244</td>
+</tr>
+<tr class="odd">
+<td>Feature, 1,000 files, 2 workers</td>
+<td style="text-align: right;">1,000 / 0</td>
+<td style="text-align: right;">65.399</td>
+<td style="text-align: right;">86,908</td>
+<td style="text-align: right;">102,460</td>
+</tr>
+<tr class="even">
+<td>Streamed report, 1,000 files, 2 workers</td>
+<td style="text-align: right;">1,000 / 0</td>
+<td style="text-align: right;">74.664</td>
+<td style="text-align: right;">15,488</td>
+<td style="text-align: right;">102,404</td>
+</tr>
+</tbody>
+</table></div>
+<p>The 1,000-file experiment used translate. The three generated source and decision hashes matched. A complete JSON tree with repeated alternatives drove memory overhead. Streaming reduced observed parent peak by 82.2%. Child peaks are separate high-water marks. Total concurrent RSS was not measured.</p>
+<p>The 48-file verification trial made 11,664 comparisons on a cold run in 10.642 s. Unchanged replay took 1.941 s with 48 reused checks. A leaf edit took 2.360 s with 47 reused checks. Clean recomputation took 10.952 s and matched the edited decision and source hashes. Reused comparisons are historical observations.</p>
+<p>The optimized client benchmark used nine measured launches per variant after warm-up, rotating order. Median C runtime was 21.719 ms, direct-slot Rust 22.535 ms (1.04× C) and permuted-slot Rust 34.122 ms (1.57× C). Each slot occupied 24 bytes on this host. A first run with background activity measured 22.682 ms and 57.2 ms for C and permuted Rust. The follow-up added direct slots and ran after the large trials. Mapping cost and its effect on optimization are material in this workload. The measurements include startup and output and exclude converting a live external graph or maintaining a handle map. They give no universal overhead bound.</p>
+</section>
+<section id="evidence-map" class="level2">
+<h2>Evidence map</h2>
+<ul>
+<li>Baseline, pre-stream feature and final feature contain the command-level summaries and protocol observations.</li>
+<li>Scale, streamed repeat, runtime and bounded check contain stage metrics, hashes and measured data.</li>
+<li>Generated Rust, one complete decision, observed link changes and MemorySSA diagnostic connect the analyses to tangible outputs.</li>
+</ul>
+<p>The most valuable next milestone is a checked adapter from an existing application’s live objects to region handles. Measure one real client end to end before expanding representation families. Treat outside retention, allocation failure, synchronization and identity at the boundary as blocking requirements.</p>
+</section>
+</section>
+<section id="memory-reconstruction-research" class="level1">
+<h1>Memory reconstruction research</h1>
+<section id="decision-and-competing-hypotheses" class="level2">
+<h2>Decision and competing hypotheses</h2>
+<p>PortC 0.1.0 separates an LLVM recorder from ordinary translation, but its expression visitor decides the type of each pointer argument locally. The baseline panel produced zero eligible bodies among eight aliasing, window and linked operations. A missing capability is a shared representation across arguments and calls. A second possibility is insufficient knowledge of ownership. Test these separately by retaining ownership in the caller and moving the entire borrowed region across the boundary with explicit identities.</p>
+<p>We use a directed attributed heap model with ordered updates. For fixed live objects let φ map each distinct object to a unique slot. The representation relation is that scalar fields agree, pointer fields in the target equal φ of their referents, and each incoming handle equals φ of its source object. Thus equality is preserved even for aliased roots. A store changes exactly the corresponding slot and field. Path evaluation respects the relation by induction on path length. Sequenced stores preserve it by induction on the statement list. An element window uses φ(base + i) = slot(base) + i for each admitted index. This argument assumes a valid embedding, live initialized storage, no outside aliases used during a call, fixed layout, no side effects hidden inside expressions and no deallocation. It is a specification argument. It does not verify the extractor, generated compiler code or the existence of such an embedding for every caller.</p>
+</section>
+<section id="techniques-and-primary-sources" class="level2">
+<h2>Techniques and primary sources</h2>
+<p>Costs are engineering bounds for the stated formulation. They are not empirical performance attributed to the papers. V and E denote graph size, H lattice height, K candidate count, T events, A live allocations and P explored paths.</p>
+<div class="overflow"><table>
+
+<thead>
+<tr class="header">
+<th>Technique and source</th>
+<th>Information and basis</th>
+<th>Cost, limit and integration</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td><a href="https://www.di.ens.fr/~cousot/COUSOTpapers/POPL77.shtml">Cousot and Cousot, POPL 1977</a></td>
+<td>Abstract interpretation computes invariants by monotone fixed points over ordered domains.</td>
+<td>O(H E) propagation for constant-cost joins on a finite domain. Widening can lose precision. Use finite effect union, sound only for modeled edges.</td>
+</tr>
+<tr class="even">
+<td><a href="https://doi.org/10.1109/LICS.2002.1029817">Reynolds, separation logic</a></td>
+<td>Separating conjunction splits a heap into disjoint subheaps. Frame reasoning isolates unaffected cells.</td>
+<td>General entailment is undecidable. Keep one exclusive region, permit shared indices inside. The precondition of disjoint external borrows is assumed.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://yuleisui.github.io/publications/cc16.pdf">Sui and Xue, SVF</a> and <a href="https://llvm.org/docs/AliasAnalysis.html">LLVM alias analysis</a></td>
+<td>Inclusion constraints propagate sets of abstract targets. Location plus extent enables may-alias and no-alias queries.</td>
+<td>General Andersen-style saturation can be cubic. Local copy inclusions are cheaper but miss memory-mediated edges. Unknown origins cannot justify splitting mutable references.</td>
+</tr>
+<tr class="even">
+<td><a href="https://doi.org/10.1145/514188.514190">Sagiv, Reps and Wilhelm, parametric shape analysis</a></td>
+<td>Three-valued logic over abstract heaps tracks sharing and summary nodes. Unknown separates absence of proof from false.</td>
+<td>Predicate abstraction can grow exponentially. Keep finite record schemas, explicit witnessed edges and unresolved flags. No general TVLA implementation.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://llvm.org/docs/MemorySSA.html">LLVM MemorySSA</a></td>
+<td>Def-use chains and MemoryPhi merge possible versions. Clobber walks depend on alias precision.</td>
+<td>A walk can traverse the graph per query. In the local LLVM 19.1.7 experiment, observe ends with MemoryUse(1) and windows has two MemoryDefs. This locates possible interference without deriving ownership. Keep source order and use IR as an independent diagnostic.</td>
+</tr>
+<tr class="even">
+<td><a href="https://doi.org/10.1145/199448.199462">Reps, Horwitz and Sagiv, IFDS</a> and <a href="https://doi.org/10.1137/0201010">Tarjan</a></td>
+<td>Interprocedural reachability, graph decomposition and finite facts expose recursion, retention and unknown callees.</td>
+<td>IFDS has cubic dependence on fact-domain size in general. Use linear SCC traversal and context-insensitive effect summaries. Escape through an unresolved call stays possible.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://arxiv.org/abs/2303.10515">Zhang et al., Crown, sections 4–7</a> and <a href="https://github.com/immunant/c2rust">C2Rust</a></td>
+<td>Ownership constraints model flow and uniqueness. Compiler translation can also retain raw C memory semantics.</td>
+<td>General Boolean search is exponential in variable count. PortC uses bounded capability elimination and preserves ambiguous lifetimes. A returned pointer is insufficient to identify an owner.</td>
+</tr>
+<tr class="even">
+<td><a href="https://www.usenix.org/legacy/event/osdi08/tech/full_papers/cadar/cadar.pdf">Cadar et al., KLEE</a> and <a href="https://doi.org/10.1007/978-3-540-78800-3_24">de Moura and Bjørner, Z3</a></td>
+<td>Symbolic execution collects path predicates. SMT arrays and bit vectors can search for violations of select/store or equality laws.</td>
+<td>P can grow exponentially. Finite bit-vector SAT is NP-complete. Use an offline counterexample experiment on abstract paths only. No solver in PortC.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://doi.org/10.1145/1250734.1250746">Nethercote and Seward, Valgrind</a> and <a href="https://llvm.org/docs/LangRef.html">LLVM language reference</a></td>
+<td>Dynamic instrumentation observes actual memory references and temporal order.</td>
+<td>Base lookup O(log A), storage O(T), topology checks potentially linear per update. A run witnesses behavior only. Unknown provenance and unexecuted paths remain open.</td>
+</tr>
+<tr class="even">
+<td><a href="https://doi.org/10.1145/1168857.1168907">Solar-Lezama et al., combinatorial sketching</a></td>
+<td>Program synthesis can fill representation holes with candidates subject to constraints.</td>
+<td>Joint choices grow exponentially. Use a small grammar and filter K policies per region with checkable reasons. No claim of completeness or optimal cost.</td>
+</tr>
+<tr class="odd">
+<td><a href="https://users.cs.utah.edu/~regehr/alive2-pldi21.pdf">Lopes et al., Alive2</a></td>
+<td>Translation validation checks a particular transformation under a refinement relation.</td>
+<td>Solver effort is formula dependent and bounded loop coverage is incomplete. Compare independently compiled C and Rust, including topology. This is weaker than verified IR refinement.</td>
+</tr>
+</tbody>
+</table></div>
+<p>PortC’s prior Phase 3 literature review and Phase 5 allocation and graph controls informed this selection. The LLVM MemorySSA reference, Crown and Alive2 were revisited directly. Other entries are foundational references. The selected algorithms and measurements here are PortC’s own.</p>
+<p>Recreate the compiler comparison from the repository root with <code>clang -O1 -S -emit-llvm memory/cases/regions/client.c -o client.ll</code> followed by <code>opt -passes='print&lt;memoryssa&gt;' -disable-output client.ll</code>. See captured output.</p>
+</section>
+<section id="integration-design" class="level2">
+<h2>Integration design</h2>
+<p>Extract a source-independent ordered region program at unit analysis, retain it in the existing content cache, and carry positions across direct call edges. Require a compatible schema and argument map before admitting a region call. Keep ordinary lowerings for already supported cases. Derive signatures, operations and test observations from the same schema, compare against the original C implementation, and propagate failed decisions through the existing dependency gate. Export separate evidence planes for static structure, assumptions, inferred constraints, dynamic changes and verification. No observation can discharge an unknown static requirement.</p>
+</section>
+</section>
+</article></main>
+<script>
+const log={"objects": [1, 2, 3], "edges": [{"slot": [1, 8], "target": [2, 0], "start": 11, "end": 34, "reason": "overwritten"}, {"slot": [1, 16], "target": [3, 0], "start": 13, "end": 80, "reason": "source_ended"}, {"slot": [2, 8], "target": [3, 0], "start": 15, "end": 38, "reason": "overwritten"}, {"slot": [2, 16], "target": [1, 0], "start": 17, "end": 80, "reason": "source_ended"}, {"slot": [3, 8], "target": [1, 0], "start": 19, "end": 80, "reason": "source_ended"}, {"slot": [3, 16], "target": [2, 0], "start": 21, "end": 65, "reason": "overwritten"}, {"slot": [1, 8], "target": [2, 0], "start": 34, "end": 61, "reason": "overwritten"}, {"slot": [2, 8], "target": [1, 0], "start": 38, "end": 80, "reason": "source_ended"}, {"slot": [1, 8], "target": [3, 0], "start": 61, "end": 80, "reason": "source_ended"}, {"slot": [3, 16], "target": [1, 0], "start": 65, "end": 80, "reason": "source_ended"}], "events": 80, "stdout": "27 1", "functions": 9, "verified": 8}, q=s=>document.querySelector(s);
+for(const s of document.querySelectorAll('article h1,article h2')){
+ const link=document.createElement('a');link.href='#'+s.parentNode.id;link.textContent=s.textContent;
+ if(s.tagName==='H2')link.style.paddingLeft='12px';q('nav').append(link)
+}
+q('#theme').onclick=()=>document.documentElement.classList.toggle('dark');
+const points=[[172,48],[48,229],[305,229]];
+function show(t){
+ const current=log.edges.filter(e=>e.start<=t&&e.end>t);
+ const node=id=>log.objects.indexOf(id);
+ let svg='';
+ function label(x,y,text){svg+='<text x="'+x+'" y="'+y+'">'+text+'</text>'}
+ for(const e of current){
+   const i=node(e.slot[0]),j=node(e.target[0]),back=e.slot[1]===16;
+   const [x,y]=points[i],[u,v]=points[j];
+   const dx=u-x,dy=v-y,len=Math.hypot(dx,dy);
+   const bend=back?81:29;
+   svg+='<path d="M'+x+' '+y+' Q'+((x+u)/2-dy*bend/len)+' '+((v+y)/2+dx*bend/len)+' '+(u-dx*33/len-dy*bend*0.22/len)+' '+(v-dy*33/len+dx*bend*0.22/len)+'" fill="none" stroke="var(--'+(back?'other':'link')+')" stroke-width="2.7" stroke-dasharray="'+(back?'6 4':'none')+'" marker-end="url(#arrow)"/>'
+ }
+ for(const [i,[x,y]] of points.entries()){
+   svg+='<circle cx="'+x+'" cy="'+y+'" r="28" fill="var(--paper)" stroke="var(--line)" stroke-width="2"/>';label(x,y+6,'O'+log.objects[i])
+ }
+ label(607,39,'region[slot]');['slot','next','parent'].forEach((s,j)=>label(480+126*j,83,s));
+ for(let i=0;i<3;i++){
+   label(480,132+i*50,i);
+   [8,16].forEach((k,j)=>{const e=current.find(e=>node(e.slot[0])===i&&e.slot[1]===k);label(606+j*126,132+i*50,e?node(e.target[0]):'–')})
+ }
+ q('#graph').innerHTML=svg;q('#phase').textContent='Event '+t+' of 80 · '+current.length+' recorded live edges';q('#step').value=t;
+}
+q('#step').oninput=e=>show(+e.target.value);document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>show(+b.dataset.step));
+show(65);
+</script></html>

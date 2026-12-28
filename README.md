@@ -1,5 +1,9 @@
 # PortC
 
+**Memory reconstruction branch** · [Run and reproduce](memory/README.md) · [Offline interactive design](PortC_Memory_Model_Design.html) · [Evidence and limits](memory/RESULTS.md)
+
+This branch adds a deterministic memory model and generates shared-region operations for a restricted set of C functions. Use a fresh store for schema 6. The original 0.1.0 materials below describe the baseline.
+
 PortC analyzes a configured C project, reconstructs a supported subset in safe Rust and checks the results against compiled C. It runs locally on x86-64 Linux. It has no AI, model, Python or network dependency at application runtime.
 
 **0.1.0 • Engineering preview.** The main output is a separate Rust crate with a decision and evidence trail for each function. PortC also emits a runnable Rust program for a restricted no-input entry point. It leaves C source files, callers and public interfaces in place. It cannot yet replace an arbitrary application or certify equivalence.
@@ -55,6 +59,7 @@ QUEUE="$(mktemp -d)"
 | `verify INPUT -o STORE --trust` | Compare C and Rust, retain checks and compile the accepted subset. |
 | `trace INPUT -o STORE --trust` | Compare, replay and trace a C executable. Inspect `trace/N/objects.json` and `events.jsonl`. |
 | `migrate INPUT -o STORE [--verify [--trace] --trust]` | Translate, optionally execute comparisons and collect trace evidence in the same revision. |
+| `memory STORE` | Print the current memory model and decisions as JSON. Stale evidence requires a new analysis. |
 | `status STORE`, `report STORE`, `explain STORE NAME` | Show current summary, complete JSON or matching decisions. Names can instead be exact function IDs. |
 | `rollback STORE` | Select the prior intact revision. Freshness checks still apply. |
 

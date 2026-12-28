@@ -1,4 +1,6 @@
-# Implementation status • 0.1.0
+# Implementation status • Memory reconstruction branch
+
+See the [branch guide](memory/README.md) for schema 6, component effects, evolving links, alias-preserving regions and the [new measurements](memory/RESULTS.md). The following table records the original 0.1.0 baseline.
 
 This is a working engineering preview. The source of truth for counts is [measured results](benchmarks/RESULTS.md). Read the [limits](LIMITATIONS.md) before reusing output. No production replacement of a public C library is claimed.
 
@@ -21,6 +23,6 @@ This is a working engineering preview. The source of truth for counts is [measur
 
 ## Resume here
 
-The IR schema is 5. Start a new store when upgrading from experimental versions. Use `bash scripts/check.sh` and the [reproduction guide](TESTING.md). Existing archives are independent baselines and are not prerequisites. The latest candidate policy is the direct-field projection. It expands coverage to simple accessors on pointer-containing records. It cannot determine who owns their pointed-to objects.
+The baseline uses schema 5. This branch uses schema 6. Start a new store when upgrading from experimental versions. Use `bash scripts/check.sh` and the [reproduction guide](TESTING.md). Existing archives are independent baselines and are not prerequisites. The baseline’s last candidate policy is the direct-field projection. It expands coverage to simple accessors on pointer-containing records. It cannot determine who owns their pointed-to objects.
 
 The next unit of work should connect one projected accessor to its real callers. Recover nullability, field initialization, scalar ranges and escape obligations. Emit an independently executable test of the caller path, including a failing allocation or cleanup case if relevant. Compare a held-out library against the frozen current release. Do not use the same tuned library as an independent test. See the [roadmap](DEVELOPMENT_ROADMAP.md).
